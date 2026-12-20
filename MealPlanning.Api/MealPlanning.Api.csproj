@@ -21,8 +21,4 @@
     <ProjectReference Include="..\MealPlanning.Models\MealPlanning.Models.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="Controllers\" />
-  </ItemGroup>
-
 </Project>

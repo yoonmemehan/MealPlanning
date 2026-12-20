@@ -3,6 +3,7 @@ using MealPlanning.Database.AppDbContextModels;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using MealPlanning.Domain.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -37,6 +38,12 @@ builder.Services.AddCors(options =>
               .AllowAnyHeader()
               .AllowAnyMethod());
 });
+
+
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<UserProfileService>();
+builder.Services.AddScoped<RecommendationService>();
+
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
