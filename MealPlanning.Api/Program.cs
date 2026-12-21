@@ -43,6 +43,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<UserProfileService>();
 builder.Services.AddScoped<RecommendationService>();
+builder.Services.AddScoped<UserOrderService>();
 
 
 builder.Services.AddControllers();
@@ -53,6 +54,11 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    //app.UseSwaggerUI(options =>
+    //{
+    //    options.SwaggerEndpoint("/openapi/v1.json", "MealPlanning API v1");
+    //});
 }
 
 app.UseHttpsRedirection();

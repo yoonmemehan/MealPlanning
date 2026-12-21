@@ -1,4 +1,4 @@
-@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjMiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiTWcgTWciLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9lbWFpbGFkZHJlc3MiOiJlbXAxQGNvbXBhbnkuY29tIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiRU1QTE9ZRUUiLCJleHAiOjE3OTc4MTE5MTIsImlzcyI6Ik1lYWxQbGFubmluZy5BcGkiLCJhdWQiOiJNZWFsUGxhbm5pbmcuV2ViIn0.by7EOdC8fdrZBEdxSct9Ch-fiK2HXEhMxXj6DOnzTCU
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjMiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiTWcgTWciLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9lbWFpbGFkZHJlc3MiOiJlbXAxQGNvbXBhbnkuY29tIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiRU1QTE9ZRUUiLCJleHAiOjE3OTc4NTgzMjUsImlzcyI6Ik1lYWxQbGFubmluZy5BcGkiLCJhdWQiOiJNZWFsUGxhbm5pbmcuV2ViIn0.c30pluU6ehEgp1PKPOidBGiOK1FyxYxDiB-jt6ClGfU
 
 
 
@@ -27,4 +27,22 @@ Content-Type: application/json
 
 ### 4. ယနေ့ Lunch Menu + Smart Recommendation (🔴🟡🟢) ကြည့်ရန်
 GET https://localhost:7269/api/usermenus?mealType=LUNCH
+Authorization: Bearer {{token}}
+
+
+### 5. Employee မှ ငါးပေါင်း (Substitute, foodId=3) မှာယူရန် (Free + QR Token ထွက်)
+POST https://localhost:7269/api/userorders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "menuId": 1,
+  "foodId": 3,
+  "selectionType": "SUBSTITUTE",
+  "quantity": 1,
+  "overrideWarning": false
+}
+
+### 6. Order History ကြည့်ရန်
+GET https://localhost:7269/api/userorders/my-orders
 Authorization: Bearer {{token}}
