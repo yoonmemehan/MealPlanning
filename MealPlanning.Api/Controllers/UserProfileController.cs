@@ -35,4 +35,21 @@ public class UserProfileController : ControllerBase
         var result = await _profileService.UpdatePreferencesAsync(GetCurrentUserId(), dto.PreferenceIds);
         return Ok(new { message = result.Message });
     }
+
+
+    [HttpPut]
+    public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileRequestDto dto)
+    {
+        var result = await _profileService.UpdateProfileAsync(GetCurrentUserId(), dto);
+        if (!result.Success) return BadRequest(new { message = result.Message });
+        return Ok(new { message = result.Message });
+    }
+
+    [HttpPut("change-password")]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequestDto dto)
+    {
+        var result = await _profileService.ChangePasswordAsync(GetCurrentUserId(), dto);
+        if (!result.Success) return BadRequest(new { message = result.Message });
+        return Ok(new { message = result.Message });
+    }
 }

@@ -81,4 +81,36 @@ public class UserProfileService
         await _db.SaveChangesAsync();
         return (true, "သင့်ကျန်းမာရေးနှင့် အစားအသောက်ကန့်သတ်ချက်များကို သိမ်းဆည်းပြီးပါပြီ။");
     }
+
+
+    // 3. Update Profile (FullName & Phone သာ ပြင်ခွင့်ပြု — Role/Email/EmployeeId မထိရ)
+    public async Task<(bool Success, string Message)> UpdateProfileAsync(int userId, UpdateProfileRequestDto dto)
+    {
+        var user = await _db.TblUsers.FirstOrDefaultAsync(u => u.UserId == userId);
+        if (user == null) return (false, "User မတွေ့ပါ။");
+
+        user.FullName = dto.FullName.Trim();
+        user.Phone = dto.Phone.Trim();
+        await _db.SaveChangesAsync();
+
+        return (true, "Profile အချက်အလက်များကို ပြင်ဆင်ပြီးပါပြီ။");
+    }
+
+    // 4. Change Password (Current Password စစ်ပြီးမှ BCrypt Hash ဖြင့် ပြောင်းမည်)
+    public async Task<(bool Success, string Message)> ChangePasswordAsync(int userId, ChangePasswordRequestDto dto)
+    {
+        var user = await _db.TblUsers.FirstOrDefaultAsync(u => u.UserId == userId);
+        if (user == null) return (false, "User မတွေ့ပါ။");
+
+        if (!BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, user.PasswordHash))
+            return (false, "လက်ရှိ Password မှားယွင်းနေပါသည်။");
+
+        if (dto.CurrentPassword == dto.NewPassword)
+            return (false, "Password အသစ်သည် အဟောင်းနှင့် မတူရပါ။");
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+        await _db.SaveChangesAsync();
+
+        return (true, "Password ပြောင်းလဲခြင်း အောင်မြင်ပါသည်။");
+    }
 }
