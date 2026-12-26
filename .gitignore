@@ -361,3 +361,19 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Meals integration local data
+backups/
+*.bak
+*.mdf
+*.ldf
+*.local.json
+__pycache__/
+
+# Original application reference material (retained locally)
+/Meal(User Side)/
+/MealAdminSide(p1)/
+/Meal(User Side).zip
+/MealAdminSide(p1).zip
+
+# Unused duplicate assets copied from the reference application
+/Meals.Web/wwwroot/admin/
