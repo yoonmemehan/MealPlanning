@@ -1,78 +1,91 @@
 @model MealPlanning.Models.DTOs.User.UserProfileResponseDto
 @{
-    ViewData["Title"] = "Health & Allergy Profile";
+    ViewData["Title"] = "Dietary Profile";
     var allergies = Model.Preferences.Where(p => p.Type == "ALLERGY").ToList();
     var dietary = Model.Preferences.Where(p => p.Type == "DIETARY").ToList();
     var wellness = Model.Preferences.Where(p => p.Type == "WELLNESS").ToList();
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-        <h3 class="fw-bold mb-0">🥗 Health, Dietary &amp; Allergy Profile</h3>
-        <small class="text-muted">Menu ကြည့်ချိန်တွင် သင့်အတွက် ဘေးကင်းသောဟင်းများ အလိုအလျောက် စစ်ဆေးအကြံပြုပေးမည်</small>
+<div class="w-full bg-white rounded-3xl border border-slate-200/80 shadow-md overflow-hidden">
+    <div class="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 px-7 py-6 text-white flex items-center justify-between">
+        <div>
+            <h2 class="text-xl font-extrabold m-0" data-i18n="dietary_title">Dietary, Wellness &amp; Allergy Profile</h2>
+            <p class="text-xs text-emerald-100 mt-1 mb-0" data-i18n="dietary_sub">Private to your account. Hidden from Admin &amp; Kitchen staff.</p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-xl">
+            <i class="fa-solid fa-heart-pulse"></i>
+        </div>
     </div>
-    <span class="badge bg-secondary p-2">🔒 Private (Admin &amp; Kitchen မမြင်ရ)</span>
+
+    <form asp-action="Preferences" method="post" class="p-7 space-y-6">
+        <!-- Allergies (Red Alert) -->
+        <div class="p-4 rounded-2xl bg-rose-50/60 border border-rose-100">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-rose-600 mb-3 flex items-center gap-1.5">
+                <i class="fa-solid fa-circle-exclamation"></i> <span data-i18n="allergies_title">Allergies (Red Alert)</span>
+            </h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                @foreach (var item in allergies)
+                {
+                    <label class="flex items-center gap-2 p-3 rounded-xl border border-rose-200/70 bg-white hover:border-rose-400 text-sm font-semibold text-slate-700 cursor-pointer shadow-sm transition">
+                        <input type="checkbox" name="preferenceIds" value="@item.PreferenceId" class="accent-rose-600" @(item.IsSelected ? "checked" : "") />
+                        <span data-pref-name="@item.Name">@item.Name</span>
+                    </label>
+                }
+            </div>
+        </div>
+
+        <!-- Restrictions (Yellow Caution) -->
+        <div class="p-4 rounded-2xl bg-amber-50/60 border border-amber-100">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-600 mb-3 flex items-center gap-1.5">
+                <i class="fa-solid fa-triangle-exclamation"></i> <span data-i18n="restrictions_title">Restrictions (Yellow Caution)</span>
+            </h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                @foreach (var item in dietary)
+                {
+                    <label class="flex items-center gap-2 p-3 rounded-xl border border-amber-200/70 bg-white hover:border-amber-400 text-sm font-semibold text-slate-700 cursor-pointer shadow-sm transition">
+                        <input type="checkbox" name="preferenceIds" value="@item.PreferenceId" class="accent-amber-500" @(item.IsSelected ? "checked" : "") />
+                        <span data-pref-name="@item.Name">@item.Name</span>
+                    </label>
+                }
+            </div>
+        </div>
+
+        <!-- Wellness Goals -->
+        <div class="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-100">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-600 mb-3 flex items-center gap-1.5">
+                <i class="fa-solid fa-seedling"></i> <span data-i18n="wellness_title">Wellness Goals</span>
+            </h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                @foreach (var item in wellness)
+                {
+                    <label class="flex items-center gap-2 p-3 rounded-xl border border-emerald-200/70 bg-white hover:border-emerald-400 text-sm font-semibold text-slate-700 cursor-pointer shadow-sm transition">
+                        <input type="checkbox" name="preferenceIds" value="@item.PreferenceId" class="accent-emerald-600" @(item.IsSelected ? "checked" : "") />
+                        <span data-pref-name="@item.Name">@item.Name</span>
+                    </label>
+                }
+            </div>
+        </div>
+
+        <div class="flex justify-end">
+            <button type="submit" class="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-sm font-bold shadow-md shadow-emerald-200 transition flex items-center gap-2">
+                <i class="fa-solid fa-check"></i> <span data-i18n="save_prefs">Save Preferences</span>
+            </button>
+        </div>
+
+        <!-- Medical Disclaimer Box -->
+        <div class="mt-2 p-5 rounded-2xl bg-amber-50/90 border border-amber-200 text-amber-950 text-xs leading-relaxed space-y-2.5">
+            <div class="flex items-center gap-2 font-extrabold text-sm text-amber-700">
+                <i class="fa-solid fa-triangle-exclamation text-amber-500"></i>
+                <span data-i18n="med_disclaimer_title">Medical Disclaimer</span>
+            </div>
+            <p class="text-slate-700 m-0" data-i18n="disclaimer_text">
+                @Model.MedicalDisclaimer
+            </p>
+            <ul class="list-disc pl-5 space-y-1 text-slate-700 mb-0">
+                <li data-i18n="med_disclaimer_1">Allergy alerts depend on the accuracy of your profile and food ingredient data. Always verify before eating.</li>
+                <li data-i18n="med_disclaimer_2">If you have severe allergies or medical conditions, please consult your doctor before ordering.</li>
+                <li data-i18n="med_disclaimer_3">The canteen is not liable for reactions resulting from ignored warnings or incomplete profile information.</li>
+            </ul>
+        </div>
+    </form>
 </div>
-
-<div class="alert alert-warning small">
-    ⚠️ @Model.MedicalDisclaimer
-</div>
-
-<form asp-action="Preferences" method="post">
-    <div class="row g-3">
-        <div class="col-md-4">
-            <div class="card border-danger h-100 shadow-sm">
-                <div class="card-header bg-danger text-white fw-semibold">🔴 Allergies (ဓာတ်မတည့်မှုများ)</div>
-                <div class="card-body">
-                    <p class="small text-muted">အမြင့်ဆုံး ဦးစားပေး သတိပေးမည်</p>
-                    @foreach (var item in allergies)
-                    {
-                        <div class="form-check mb-2">
-                            <input class="form-check-input" type="checkbox" name="preferenceIds" value="@item.PreferenceId"
-                                   id="pref_@item.PreferenceId" @(item.IsSelected ? "checked" : "") />
-                            <label class="form-check-label" for="pref_@item.PreferenceId">@item.Name</label>
-                        </div>
-                    }
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-4">
-            <div class="card border-warning h-100 shadow-sm">
-                <div class="card-header bg-warning text-dark fw-semibold">🟡 Dietary Restrictions (ရှောင်ကြဉ်သောအစားအစာ)</div>
-                <div class="card-body">
-                    <p class="small text-muted">မစားသော အသား / အစားအသောက်</p>
-                    @foreach (var item in dietary)
-                    {
-                        <div class="form-check mb-2">
-                            <input class="form-check-input" type="checkbox" name="preferenceIds" value="@item.PreferenceId"
-                                   id="pref_@item.PreferenceId" @(item.IsSelected ? "checked" : "") />
-                            <label class="form-check-label" for="pref_@item.PreferenceId">@item.Name</label>
-                        </div>
-                    }
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-4">
-            <div class="card border-success h-100 shadow-sm">
-                <div class="card-header bg-success text-white fw-semibold">🟢 Health &amp; Wellness Goals (Optional)</div>
-                <div class="card-body">
-                    <p class="small text-muted">ရောဂါအမည်မလိုဘဲ ရှောင်လိုသောအရသာ</p>
-                    @foreach (var item in wellness)
-                    {
-                        <div class="form-check mb-2">
-                            <input class="form-check-input" type="checkbox" name="preferenceIds" value="@item.PreferenceId"
-                                   id="pref_@item.PreferenceId" @(item.IsSelected ? "checked" : "") />
-                            <label class="form-check-label" for="pref_@item.PreferenceId">@item.Name</label>
-                        </div>
-                    }
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="mt-4 text-end">
-        <button type="submit" class="btn btn-primary px-4 py-2">💾 Save Preferences</button>
-    </div>
-</form>

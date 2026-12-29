@@ -25,7 +25,9 @@ public class QrCheckinResponse
     public string CustomerName { get; set; } = string.Empty;
     public string MealType { get; set; } = string.Empty;
     public string FoodName { get; set; } = string.Empty;
+    public string? FoodImageUrl { get; set; }
     public int Quantity { get; set; }
+    public decimal DiscountAmount { get; set; }
     public decimal TotalPrice { get; set; }
     public string OrderStatus { get; set; } = string.Empty;
     public string PaymentStatus { get; set; } = string.Empty;

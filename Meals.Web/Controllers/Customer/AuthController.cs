@@ -62,9 +62,8 @@ public class AuthController : Controller
             return View(model);
         }
 
-        await SaveUserSession(data);
-        TempData["Success"] = "External Customer Account ဖွင့်ခြင်း အောင်မြင်ပါသည်။";
-        return RoleDestination(data.Role);
+        TempData["Success"] = "Account created successfully! Please sign in.";
+        return RedirectToAction("Login");
     }
 
     [HttpPost]

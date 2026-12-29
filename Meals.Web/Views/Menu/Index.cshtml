@@ -1,205 +1,499 @@
 @model List<MealPlanning.Models.DTOs.User.DailyMenuRecommendationResponseDto>
 @{
-    ViewData["Title"] = "Today's Canteen Menu";
+    ViewData["Title"] = "Daily & Upcoming Menu";
     var userRole = Context.Session.GetString("UserRole") ?? "CUSTOMER";
     bool isEmployee = userRole == "EMPLOYEE";
+    var todayStr = DateTime.Today.ToString("yyyy-MM-dd");
+    var weekEndStr = DateTime.Today.AddDays(6).ToString("yyyy-MM-dd");
+    var dates = Model.Select(m => m.MenuDate.ToString("yyyy-MM-dd")).Distinct().OrderBy(d => d).ToList();
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-        <h3 class="fw-bold mb-0"> Canteen Daily Menu</h3>
-        <small class="text-muted">သင့် Health &amp; Allergy Profile အလိုက် အလိုအလျောက် စစ်ဆေးအကြံပြုထားပါသည်</small>
-    </div>
-    <a asp-controller="Profile" asp-action="Preferences" class="btn btn-outline-secondary btn-sm">
-        ⚙️ Health Profile ပြင်ဆင်ရန်
-    </a>
-</div>
-
-@if (!Model.Any())
-{
-    <div class="alert alert-info">
-        လက်ရှိ ထုတ်ပြန်ထားသော (Published) Menu မရှိသေးပါ။ Admin မှ Menu ထုတ်ပြန်ပြီးမှ ပြန်လည်ကြည့်ရှုပါ။
-    </div>
-}
-else
-{
-    <div class="alert alert-warning small">
-        ⚠️ @Model.First().MedicalDisclaimer
-    </div>
-
-    foreach (var menu in Model)
-    {
-        <div class="card shadow-sm border-0 mb-4">
-            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div>
-                    <span class="fs-5 fw-bold">📅 @menu.MenuDate.ToString("ddd, dd MMM yyyy") — @menu.MealType</span>
-                    <span class="badge @(menu.IsCutoffPassed ? "bg-danger" : "bg-info text-dark") ms-2">
-                        @(menu.IsCutoffPassed ? "⏰ Cutoff ကျော်သွားပြီ" : $"⏰ Cutoff: {menu.CutoffTime:hh:mm tt}")
-                    </span>
-                </div>
-
-                @if (isEmployee && !menu.IsCutoffPassed)
-                {
-                    <form asp-action="PlaceOrder" method="post" class="m-0"
-                          onsubmit="return confirm('ဒီနေ့ @menu.MealType ကို Skip Meal (မစားပါ) လုပ်မှာ သေချာပါသလား?');">
-                        <input type="hidden" name="MenuId" value="@menu.MenuId" />
-                        <input type="hidden" name="SelectionType" value="SKIP" />
-                        <input type="hidden" name="Quantity" value="0" />
-                        <button type="submit" class="btn btn-outline-warning btn-sm"> Skip Meal (ဒီနေ့မစားပါ)</button>
-                    </form>
-                }
+<div class="space-y-5">
+    <!-- Header & Filters -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight m-0" data-i18n="menu_title">Daily &amp; Upcoming Menu</h2>
+            <p class="text-xs text-slate-500 mt-0.5 mb-0" data-i18n="menu_sub">Filter by date and meal time to view smart recommendations</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <!-- Scope Tabs: All / Today / Upcoming -->
+            <div class="bg-white border border-slate-200 rounded-xl p-1 flex gap-1 shadow-sm">
+                <button type="button" onclick="setMenuScope('All')" data-scope="All" data-i18n="scope_all" class="menu-scope-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white transition">All</button>
+                <button type="button" onclick="setMenuScope('Today')" data-scope="Today" data-i18n="scope_today" class="menu-scope-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">Today</button>
+                <button type="button" onclick="setMenuScope('This Week')" data-scope="This Week" data-i18n="scope_this_week" class="menu-scope-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">This Week</button>
+                <button type="button" onclick="setMenuScope('Upcoming')" data-scope="Upcoming" data-i18n="scope_upcoming" class="menu-scope-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">Upcoming</button>
             </div>
+            <select id="user-date-filter" onchange="filterMenus()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 shadow-sm focus:outline-none focus:border-emerald-500">
+                <option value="All" data-i18n="all_dates">All Dates</option>
+                @foreach (var d in dates)
+                {
+                    <option value="@d">@d@(d == todayStr ? " (Today)" : "")</option>
+                }
+            </select>
+            <select id="user-meal-filter" onchange="filterMenus()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 shadow-sm focus:outline-none focus:border-emerald-500">
+                <option value="All" data-i18n="all_meals">All Meals</option>
+                <option value="Breakfast" data-i18n="breakfast">Breakfast</option>
+                <option value="Lunch" data-i18n="lunch">Lunch</option>
+            </select>
+            <a asp-controller="Profile" asp-action="Preferences" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold no-underline transition flex items-center gap-1.5">
+                <i class="fa-solid fa-heart-pulse"></i> <span data-i18n="dietary_profile_btn">Dietary Profile</span>
+            </a>
+        </div>
+    </div>
 
-            <div class="card-body">
-                <!-- 1. Today's Main Dishes -->
-                <h5 class="fw-bold mb-3">🍛 Today's Main Dishes (အဓိကဟင်းများ)</h5>
-                <div class="row g-3 mb-4">
-                    @foreach (var dish in menu.MainDishes)
-                    {
-                        var borderClass = dish.RecommendationStatus == "DANGER" ? "border-danger"
-                                        : dish.RecommendationStatus == "AVOID" ? "border-warning" : "border-success";
-                        var badgeClass = dish.RecommendationStatus == "DANGER" ? "bg-danger"
-                                       : dish.RecommendationStatus == "AVOID" ? "bg-warning text-dark" : "bg-success";
-                        var badgeText = dish.RecommendationStatus == "DANGER" ? "🔴 Allergy Danger"
-                                      : dish.RecommendationStatus == "AVOID" ? "🟡 Avoid / Caution" : "🟢 Recommended";
-                        bool hasWarning = dish.RecommendationStatus != "RECOMMENDED";
+    <!-- Burmese Disclaimer -->
+    <div class="bg-amber-50/90 border border-amber-200/80 text-amber-800 rounded-2xl px-4 py-3 text-xs flex items-center gap-2.5 shadow-sm">
+        <i class="fa-solid fa-triangle-exclamation text-amber-500 text-sm"></i>
+        <span data-i18n="disclaimer_text">Notice: These recommendations are for meal selection guidance only and are not a substitute for professional medical advice.</span>
+    </div>
 
-                        <div class="col-md-6">
-                            <div class="card h-100 @borderClass border-2">
-                                <div class="card-body d-flex flex-column">
-                                    <div class="d-flex justify-content-between align-items-start mb-2">
-                                        <h5 class="card-title fw-bold mb-0">@dish.Name</h5>
-                                        <span class="badge @badgeClass">@badgeText</span>
-                                    </div>
+    @if (!Model.Any())
+    {
+        <div class="bg-white rounded-3xl border border-dashed border-slate-300 p-12 text-center shadow-sm">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center text-2xl mb-3">
+                <i class="fa-regular fa-calendar-xmark"></i>
+            </div>
+            <h3 class="text-base font-extrabold text-slate-800 mb-1" data-i18n="no_menu_title">No Menu Available (Holiday / Closed)</h3>
+            <p class="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed" data-i18n="no_menu_desc">Ordering is closed because no menu is scheduled for this date. Please check back later.</p>
+        </div>
+    }
+    else
+    {
+        <div id="user-menu-container" class="space-y-6">
+            @foreach (var menu in Model)
+            {
+                var dateStr = menu.MenuDate.ToString("yyyy-MM-dd");
+                <div class="menu-card-block bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden" data-date="@dateStr" data-meal="@menu.MealType">
+                    <!-- Dark Header -->
+                    <div class="bg-slate-900 px-6 py-4 text-white flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-3">
+                            <h3 class="font-extrabold text-sm tracking-wide flex items-center gap-2 m-0 text-white">
+                                <i class="fa-regular fa-calendar"></i> @menu.MenuDate.ToString("ddd, yyyy-MM-dd") — @menu.MealType.ToUpperInvariant()
+                            </h3>
+                            @if (menu.IsCutoffPassed)
+                            {
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/30 text-xs font-semibold">
+                                    <i class="fa-regular fa-clock"></i> Cutoff: @menu.CutoffTime.ToString("hh:mm tt") (Closed)
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 text-xs font-semibold">
+                                    <i class="fa-regular fa-clock"></i> Cutoff: @menu.CutoffTime.ToString("hh:mm tt") (Open)
+                                </span>
+                            }
+                        </div>
 
-                                    <p class="small text-muted mb-2">@dish.Ingredients</p>
-                                    <div class="mb-2 small">
-                                        <span class="badge bg-light text-dark border">Meat: @dish.MeatType</span>
-                                        <span class="badge bg-light text-dark border">Oil: @dish.OilLevel</span>
-                                        <span class="badge bg-light text-dark border">Spice: @dish.SpiceLevel</span>
-                                        <span class="badge bg-light text-dark border">Salt: @dish.SaltLevel</span>
-                                        @foreach (var a in dish.Allergens)
+                        @if (isEmployee && !menu.IsCutoffPassed)
+                        {
+                            <form asp-action="PlaceOrder" method="post" class="m-0" onsubmit="return confirm('Skip @menu.MealType on @dateStr?');">
+                                <input type="hidden" name="MenuId" value="@menu.MenuId" />
+                                <input type="hidden" name="SelectionType" value="SKIP" />
+                                <input type="hidden" name="Quantity" value="0" />
+                                <button type="submit" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-bold transition">
+                                    <i class="fa-solid fa-ban mr-1"></i> @(dateStr == todayStr ? "Skip Today" : "Skip Meal")
+                                </button>
+                            </form>
+                        }
+                    </div>
+
+                    <div class="p-6 space-y-5">
+                        @if (menu.MealType.Equals("BREAKFAST", StringComparison.OrdinalIgnoreCase))
+                        {
+                            <div class="flex flex-wrap items-center gap-2 px-4 py-2.5 rounded-2xl bg-sky-50 border border-sky-200 text-sky-800 text-xs font-semibold">
+                                <span class="px-2.5 py-0.5 rounded-full bg-sky-600 text-white font-bold">Breakfast Set</span>
+                                <span>Pick 1 dish for your morning meal</span>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="flex flex-wrap items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+                                <span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white font-bold">Lunch Set</span>
+                                <span>Main + Sub (Optional)</span>
+                                <span class="ml-auto px-2.5 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-700 font-bold">🥣 Side Dish &amp; Soup Auto-Included</span>
+                            </div>
+                        }
+                        <!-- Main Dishes -->
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-800 mb-3">🍲 Today's Main Dishes (အဓိကဟင်းများ)</h4>
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                @foreach (var dish in menu.MainDishes)
+                                {
+                                    var isDanger = dish.RecommendationStatus == "DANGER";
+                                    var isAvoid = dish.RecommendationStatus == "AVOID";
+                                    var borderCls = isDanger ? "border-rose-300" : isAvoid ? "border-amber-300" : "border-emerald-200";
+                                    var qtyKey = $"m{menu.MenuId}-f{dish.FoodId}-main";
+                                    <div class="bg-white rounded-2xl border @borderCls p-4 flex flex-col justify-between gap-3 hover:shadow-md transition">
+                                        <div>
+                                            <div class="flex items-start justify-between gap-2 mb-1">
+                                                <h5 class="font-bold text-slate-900 text-sm m-0">@dish.Name</h5>
+                                                @if (isDanger)
+                                                {
+                                                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 shrink-0">⚠️ Allergy Alert</span>
+                                                }
+                                                else if (isAvoid)
+                                                {
+                                                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 shrink-0">⚠️ Avoid / Caution</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">✅ Safe / Recommended</span>
+                                                }
+                                            </div>
+                                            <p class="text-xs text-slate-500 mb-2.5">@dish.Ingredients</p>
+                                            <div class="flex flex-wrap gap-1.5 text-[11px] font-medium mb-2">
+                                                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Meat: @dish.MeatType</span>
+                                                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Oil: @dish.OilLevel</span>
+                                                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Spice: @dish.SpiceLevel</span>
+                                                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Salt: @dish.SaltLevel</span>
+                                                @foreach (var a in dish.Allergens)
+                                                {
+                                                    <span class="px-2 py-0.5 rounded-md @(isDanger || isAvoid ? "bg-rose-50 text-rose-600 border-rose-200" : "bg-slate-100 text-slate-600 border-slate-200") font-semibold border"><i class="fa-solid fa-circle-info mr-0.5"></i>@a</span>
+                                                }
+                                            </div>
+                                            @if (dish.Reasons.Any())
+                                            {
+                                                <ul class="text-[11px] pl-4 mb-0 @(isDanger || isAvoid ? "text-rose-600 font-semibold" : "text-emerald-700")">
+                                                    @foreach (var r in dish.Reasons) { <li>@r</li> }
+                                                </ul>
+                                            }
+                                        </div>
+
+                                        @if ((isDanger || isAvoid) && !menu.IsCutoffPassed && menu.SubstituteDishes.Any())
                                         {
-                                            <span class="badge bg-danger-subtle text-danger border border-danger">⚠️ @a</span>
+                                            <button type="button" onclick="scrollToSubstitute('@menu.MenuId')" class="w-full py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-bold transition flex items-center justify-center gap-1.5">
+                                                <i class="fa-solid fa-repeat"></i> Switch to Substitute Dish (1-Click)
+                                            </button>
                                         }
-                                    </div>
 
-                                    <!-- Smart Recommendation Reasons -->
-                                    <ul class="small ps-3 mb-3 @(hasWarning ? "text-danger fw-semibold" : "text-success")">
-                                        @foreach (var reason in dish.Reasons)
-                                        {
-                                            <li>@reason</li>
-                                        }
-                                    </ul>
-
-                                    <!-- 1-Click Safe Substitute Suggestion -->
-                                    @if (hasWarning && dish.SuggestedSubstituteFoodId.HasValue && !menu.IsCutoffPassed)
-                                    {
-                                        <div class="alert alert-success py-2 px-3 small mb-3 d-flex justify-content-between align-items-center gap-2">
-                                            <span>✅ အစားထိုးအကြံပြု: <strong>@dish.SuggestedSubstituteFoodName</strong></span>
-                                            <form asp-action="PlaceOrder" method="post" class="m-0">
-                                                <input type="hidden" name="MenuId" value="@menu.MenuId" />
-                                                <input type="hidden" name="FoodId" value="@dish.SuggestedSubstituteFoodId" />
-                                                <input type="hidden" name="SelectionType" value="SUBSTITUTE" />
+                                        <form asp-action="PlaceOrder" method="post" class="m-0 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 order-form"
+                                              data-danger="@(isDanger ? "true" : "false")"
+                                              data-allergens="@string.Join(", ", dish.Allergens)"
+                                              data-reasons="@string.Join("; ", dish.Reasons)">
+                                            <input type="hidden" name="MenuId" value="@menu.MenuId" />
+                                            <input type="hidden" name="FoodId" value="@dish.FoodId" />
+                                            <input type="hidden" name="SelectionType" value="MAIN" />
+                                            @if (isEmployee)
+                                            {
                                                 <input type="hidden" name="Quantity" value="1" />
-                                                <button type="submit" class="btn btn-success btn-sm text-nowrap">🔄 ပြောင်းမှာမည်</button>
+                                                <span class="text-sm font-bold text-emerald-600">Free (Company Covered)</span>
+                                            }
+                                            else
+                                            {
+                                                <div class="space-y-0.5">
+                                                    <div class="text-xs text-slate-500">Unit: <span class="font-semibold text-slate-700">@dish.ExternalPrice.ToString("N0") MMK</span></div>
+                                                    <div class="text-sm font-extrabold text-emerald-700">Total: <span id="tot-@qtyKey">@dish.ExternalPrice.ToString("N0")</span> MMK</div>
+                                                </div>
+                                            }
+
+                                            <div class="flex items-center gap-2">
+                                                @if (!isEmployee && !menu.IsCutoffPassed && (int)(ViewBag.AvailablePoints ?? 0) >= 10)
+                                                {
+                                                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold cursor-pointer m-0">
+                                                        <input type="checkbox" name="UsePoints" value="true" class="accent-amber-600" />
+                                                        <span>Use 10 Pts (-1,000 MMK)</span>
+                                                    </label>
+                                                }
+                                                @if (!isEmployee && !menu.IsCutoffPassed)
+                                                {
+                                                    <div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+                                                        <button type="button" onclick="adjustDishQty('@qtyKey', @dish.ExternalPrice, -1)" class="w-7 h-7 text-xs font-bold text-slate-600 hover:bg-slate-200 transition">-</button>
+                                                        <input type="text" name="Quantity" id="qty-@qtyKey" value="1" readonly class="w-7 text-center text-xs font-bold bg-transparent text-slate-800 focus:outline-none" />
+                                                        <button type="button" onclick="adjustDishQty('@qtyKey', @dish.ExternalPrice, 1)" class="w-7 h-7 text-xs font-bold text-slate-600 hover:bg-slate-200 transition">+</button>
+                                                    </div>
+                                                }
+                                                @if (!isEmployee && !menu.IsCutoffPassed && (int)(ViewBag.AvailablePoints ?? 0) >= 10)
+                                                {
+                                                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold cursor-pointer m-0">
+                                                        <input type="checkbox" name="UsePoints" value="true" class="accent-amber-600" />
+                                                        <span>Use 10 Pts (-1,000 MMK)</span>
+                                                    </label>
+                                                }
+                                                @if (!isEmployee && !menu.IsCutoffPassed)
+                                                {
+                                                    <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200 text-[11px] font-bold">
+                                                        <label class="cursor-pointer m-0">
+                                                            <input type="radio" name="PaymentMethod" value="CASH" checked class="peer sr-only" />
+                                                            <span class="block px-2.5 py-1 rounded-lg text-slate-600 peer-checked:bg-white peer-checked:text-emerald-700 peer-checked:shadow-sm transition">Cash</span>
+                                                        </label>
+                                                        <label class="cursor-pointer m-0">
+                                                            <input type="radio" name="PaymentMethod" value="MMQR" class="peer sr-only" />
+                                                            <span class="block px-2.5 py-1 rounded-lg text-slate-600 peer-checked:bg-white peer-checked:text-indigo-700 peer-checked:shadow-sm transition">MMQR</span>
+                                                        </label>
+                                                    </div>
+                                                }
+                                                @if (menu.IsCutoffPassed)
+                                                {
+                                                    <button type="button" disabled class="px-4 py-2 rounded-xl bg-slate-200 text-slate-500 text-xs font-semibold cursor-not-allowed">Cutoff Closed</button>
+                                                }
+                                                else
+                                                {
+                                                    <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">Order Now</button>
+                                                }
+                                            </div>
+                                        </form>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+
+                        <!-- Substitute Dishes -->
+                        @if (menu.SubstituteDishes.Any())
+                        {
+                            <div id="sub-section-@menu.MenuId" class="transition-all duration-300">
+                                <h4 class="text-sm font-bold text-slate-800 mb-3">🥗 Standard Substitute Dishes (အစားထိုးဟင်းများ)</h4>
+                                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                    @foreach (var dish in menu.SubstituteDishes)
+                                    {
+                                        var isDanger = dish.RecommendationStatus == "DANGER";
+                                        var isAvoid = dish.RecommendationStatus == "AVOID";
+                                        var borderCls = isDanger ? "border-rose-300" : isAvoid ? "border-amber-300" : "border-emerald-200";
+                                        var qtyKey = $"m{menu.MenuId}-f{dish.FoodId}-sub";
+                                        <div class="bg-white rounded-2xl border @borderCls p-4 flex flex-col justify-between gap-3 hover:shadow-md transition">
+                                            <div>
+                                                <div class="flex items-start justify-between gap-2 mb-1">
+                                                    <h5 class="font-bold text-slate-900 text-sm m-0">@dish.Name</h5>
+                                                    @if (isDanger)
+                                                    {
+                                                        <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 shrink-0"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Allergy Alert</span>
+                                                    }
+                                                    else if (isAvoid)
+                                                    {
+                                                        <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 shrink-0">Avoid / Caution</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">Recommended</span>
+                                                    }
+                                                </div>
+                                                <p class="text-xs text-slate-500 mb-2.5">@dish.Ingredients</p>
+                                                <div class="flex flex-wrap gap-1.5 text-[11px] font-medium mb-2">
+                                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Meat: @dish.MeatType</span>
+                                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Oil: @dish.OilLevel</span>
+                                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Spice: @dish.SpiceLevel</span>
+                                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Salt: @dish.SaltLevel</span>
+                                                </div>
+                                            </div>
+
+                                            <form asp-action="PlaceOrder" method="post" class="m-0 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 order-form"
+                                                  data-danger="@(isDanger ? "true" : "false")"
+                                                  data-allergens="@string.Join(", ", dish.Allergens)"
+                                                  data-reasons="@string.Join("; ", dish.Reasons)">
+                                                <input type="hidden" name="MenuId" value="@menu.MenuId" />
+                                                <input type="hidden" name="FoodId" value="@dish.FoodId" />
+                                                <input type="hidden" name="SelectionType" value="SUBSTITUTE" />
+                                                @if (isEmployee)
+                                                {
+                                                    <input type="hidden" name="Quantity" value="1" />
+                                                    <span class="text-sm font-bold text-emerald-600">Free (Company Covered)</span>
+                                                }
+                                                else
+                                                {
+                                                    <div class="space-y-0.5">
+                                                        <div class="text-xs text-slate-500">Unit: <span class="font-semibold text-slate-700">@dish.ExternalPrice.ToString("N0") MMK</span></div>
+                                                        <div class="text-sm font-extrabold text-emerald-700">Total: <span id="tot-@qtyKey">@dish.ExternalPrice.ToString("N0")</span> MMK</div>
+                                                    </div>
+                                                }
+
+                                                <div class="flex items-center gap-2">
+                                                    @if (!isEmployee && !menu.IsCutoffPassed && (int)(ViewBag.AvailablePoints ?? 0) >= 10)
+                                                {
+                                                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold cursor-pointer m-0">
+                                                        <input type="checkbox" name="UsePoints" value="true" class="accent-amber-600" />
+                                                        <span>Use 10 Pts (-1,000 MMK)</span>
+                                                    </label>
+                                                }
+                                                @if (!isEmployee && !menu.IsCutoffPassed)
+                                                    {
+                                                        <div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+                                                            <button type="button" onclick="adjustDishQty('@qtyKey', @dish.ExternalPrice, -1)" class="w-7 h-7 text-xs font-bold text-slate-600 hover:bg-slate-200 transition">-</button>
+                                                            <input type="text" name="Quantity" id="qty-@qtyKey" value="1" readonly class="w-7 text-center text-xs font-bold bg-transparent text-slate-800 focus:outline-none" />
+                                                            <button type="button" onclick="adjustDishQty('@qtyKey', @dish.ExternalPrice, 1)" class="w-7 h-7 text-xs font-bold text-slate-600 hover:bg-slate-200 transition">+</button>
+                                                        </div>
+                                                    }
+                                                    @if (!isEmployee && !menu.IsCutoffPassed && (int)(ViewBag.AvailablePoints ?? 0) >= 10)
+                                                {
+                                                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold cursor-pointer m-0">
+                                                        <input type="checkbox" name="UsePoints" value="true" class="accent-amber-600" />
+                                                        <span>Use 10 Pts (-1,000 MMK)</span>
+                                                    </label>
+                                                }
+                                                @if (!isEmployee && !menu.IsCutoffPassed)
+                                                {
+                                                    <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200 text-[11px] font-bold">
+                                                        <label class="cursor-pointer m-0">
+                                                            <input type="radio" name="PaymentMethod" value="CASH" checked class="peer sr-only" />
+                                                            <span class="block px-2.5 py-1 rounded-lg text-slate-600 peer-checked:bg-white peer-checked:text-emerald-700 peer-checked:shadow-sm transition">Cash</span>
+                                                        </label>
+                                                        <label class="cursor-pointer m-0">
+                                                            <input type="radio" name="PaymentMethod" value="MMQR" class="peer sr-only" />
+                                                            <span class="block px-2.5 py-1 rounded-lg text-slate-600 peer-checked:bg-white peer-checked:text-indigo-700 peer-checked:shadow-sm transition">MMQR</span>
+                                                        </label>
+                                                    </div>
+                                                }
+                                                @if (menu.IsCutoffPassed)
+                                                    {
+                                                        <button type="button" disabled class="px-4 py-2 rounded-xl bg-slate-200 text-slate-500 text-xs font-semibold cursor-not-allowed">Cutoff Closed</button>
+                                                    }
+                                                    else
+                                                    {
+                                                        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">Order Now</button>
+                                                    }
+                                                </div>
                                             </form>
                                         </div>
                                     }
-
-                                    <!-- Order Form -->
-                                    <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
-                                        <span class="fw-bold @(isEmployee ? "text-success" : "text-primary")">
-                                            @(isEmployee ? "Company Covered (Free)" : $"{dish.ExternalPrice:N0} Ks (Pay on Pickup)")
-                                        </span>
-
-                                        @if (!menu.IsCutoffPassed)
-                                        {
-                                            <form asp-action="PlaceOrder" method="post" class="d-flex align-items-center gap-2 m-0"
-                                                  onsubmit="@(hasWarning ? "return confirm('⚠️ သတိပေးချက်ရှိနေသော ဟင်းဖြစ်ပါသည်။ ဆက်လက်မှာယူမှာ သေချာပါသလား?');" : "")">
-                                                <input type="hidden" name="MenuId" value="@menu.MenuId" />
-                                                <input type="hidden" name="FoodId" value="@dish.FoodId" />
-                                                <input type="hidden" name="SelectionType" value="MAIN" />
-                                                <input type="hidden" name="OverrideWarning" value="@(hasWarning ? "true" : "false")" />
-                                                @if (!isEmployee)
-                                                {
-                                                    <input type="number" name="Quantity" value="1" min="1" max="20" class="form-control form-control-sm" style="width:65px;" />
-                                                }
-                                                else
-                                                {
-                                                    <input type="hidden" name="Quantity" value="1" />
-                                                }
-                                                <button type="submit" class="btn @(hasWarning ? "btn-outline-danger" : "btn-primary") btn-sm">
-                                                    @(hasWarning ? "⚠️ ဆက်မှာမည်" : "Order Now")
-                                                </button>
-                                            </form>
-                                        }
-                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    }
+                        }
+                    </div>
                 </div>
-
-                <!-- 2. Standard Substitute Dishes -->
-                <h5 class="fw-bold mb-3">🥗 Standard Substitute Dishes (အစားထိုးဟင်းများ)</h5>
-                <div class="row g-3">
-                    @foreach (var dish in menu.SubstituteDishes)
-                    {
-                        var borderClass = dish.RecommendationStatus == "DANGER" ? "border-danger"
-                                        : dish.RecommendationStatus == "AVOID" ? "border-warning" : "border-success";
-                        var badgeClass = dish.RecommendationStatus == "DANGER" ? "bg-danger"
-                                       : dish.RecommendationStatus == "AVOID" ? "bg-warning text-dark" : "bg-success";
-                        var badgeText = dish.RecommendationStatus == "DANGER" ? "🔴 Allergy Danger"
-                                      : dish.RecommendationStatus == "AVOID" ? "🟡 Avoid / Caution" : "🟢 Recommended";
-                        bool hasWarning = dish.RecommendationStatus != "RECOMMENDED";
-
-                        <div class="col-md-6">
-                            <div class="card h-100 @borderClass border-2">
-                                <div class="card-body d-flex flex-column">
-                                    <div class="d-flex justify-content-between align-items-start mb-2">
-                                        <h5 class="card-title fw-bold mb-0">@dish.Name</h5>
-                                        <span class="badge @badgeClass">@badgeText</span>
-                                    </div>
-                                    <p class="small text-muted mb-2">@dish.Ingredients</p>
-                                    <ul class="small ps-3 mb-3 @(hasWarning ? "text-danger" : "text-success")">
-                                        @foreach (var reason in dish.Reasons)
-                                        {
-                                            <li>@reason</li>
-                                        }
-                                    </ul>
-
-                                    <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
-                                        <span class="fw-bold @(isEmployee ? "text-success" : "text-primary")">
-                                            @(isEmployee ? "Company Covered (Free)" : $"{dish.ExternalPrice:N0} Ks (Pay on Pickup)")
-                                        </span>
-
-                                        @if (!menu.IsCutoffPassed)
-                                        {
-                                            <form asp-action="PlaceOrder" method="post" class="d-flex align-items-center gap-2 m-0"
-                                                  onsubmit="@(hasWarning ? "return confirm('⚠️ သတိပေးချက်ရှိနေသော ဟင်းဖြစ်ပါသည်။ ဆက်လက်မှာယူမှာ သေချာပါသလား?');" : "")">
-                                                <input type="hidden" name="MenuId" value="@menu.MenuId" />
-                                                <input type="hidden" name="FoodId" value="@dish.FoodId" />
-                                                <input type="hidden" name="SelectionType" value="SUBSTITUTE" />
-                                                <input type="hidden" name="OverrideWarning" value="@(hasWarning ? "true" : "false")" />
-                                                @if (!isEmployee)
-                                                {
-                                                    <input type="number" name="Quantity" value="1" min="1" max="20" class="form-control form-control-sm" style="width:65px;" />
-                                                }
-                                                else
-                                                {
-                                                    <input type="hidden" name="Quantity" value="1" />
-                                                }
-                                                <button type="submit" class="btn btn-success btn-sm">Order Substitute</button>
-                                            </form>
-                                        }
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    }
-                </div>
-            </div>
+            }
         </div>
     }
+</div>
+
+<!-- Allergy Warning Confirmation Modal -->
+<div id="allergy-warning-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl border border-rose-200">
+        <div class="flex items-center gap-2.5 text-rose-600 mb-3">
+            <div class="w-9 h-9 rounded-xl bg-rose-100 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-triangle-exclamation text-amber-500 text-lg"></i>
+            </div>
+            <h3 class="font-extrabold text-lg text-slate-900 m-0">Allergy Warning</h3>
+        </div>
+        <div class="bg-rose-50 border border-rose-200/80 rounded-xl p-3.5 text-xs space-y-1.5 text-slate-800 mb-4">
+            <p class="m-0">This dish contains: <strong class="text-rose-700" id="aw-contains"></strong></p>
+            <p class="m-0">Alert: <strong class="text-rose-700" id="aw-profile"></strong></p>
+        </div>
+        <p class="text-xs text-slate-600 mb-5 leading-relaxed">
+            Are you sure you want to order this?<br />
+            Please consult a doctor if unsure.
+        </p>
+        <div class="flex gap-2.5">
+            <button type="button" onclick="closeAllergyModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">Cancel</button>
+            <button type="button" onclick="confirmAllergyOrder()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition">Order Anyway</button>
+        </div>
+        <p class="text-[11px] text-slate-400 text-center italic mt-4 pt-3 border-t border-slate-100 mb-0">
+            "This alert is based on your profile. Always double-check with kitchen staff."
+        </p>
+    </div>
+</div>
+
+<!-- MMQR Checkout Modal -->
+<div id="mmqr-checkout-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl space-y-3">
+        <h4 class="font-extrabold text-slate-900 m-0">MMQR Checkout</h4>
+        <p class="text-xs text-slate-500 m-0">Scan this MMQR code to pay for your meal order</p>
+        <div id="mmqr-checkout-canvas" class="flex justify-center py-2"></div>
+        <div class="flex gap-2 pt-2">
+            <button type="button" onclick="confirmMmqrCheckout()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">Confirm &amp; Place Order</button>
+            <button type="button" onclick="document.getElementById('mmqr-checkout-modal').classList.add('hidden')" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">Cancel</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+    const TODAY = '@todayStr';
+    const WEEK_END = '@weekEndStr';
+    let currentMenuScope = 'All';
+    let pendingOrderForm = null;
+
+    function setMenuScope(scope) {
+        currentMenuScope = scope;
+        document.querySelectorAll('.menu-scope-btn').forEach(btn => {
+            const active = btn.dataset.scope === scope;
+            btn.classList.toggle('bg-emerald-600', active);
+            btn.classList.toggle('text-white', active);
+            btn.classList.toggle('font-bold', active);
+            btn.classList.toggle('text-slate-600', !active);
+        });
+        document.getElementById('user-date-filter').value = 'All';
+        filterMenus();
+    }
+
+    function filterMenus() {
+        const dateF = document.getElementById('user-date-filter').value;
+        const mealF = document.getElementById('user-meal-filter').value;
+        document.querySelectorAll('.menu-card-block').forEach(card => {
+            const d = card.dataset.date;
+            const m = card.dataset.meal;
+            const matchScope = currentMenuScope === 'All'
+                || (currentMenuScope === 'Today' && d === TODAY)
+                || (currentMenuScope === 'This Week' && d >= TODAY && d <= WEEK_END)
+                || (currentMenuScope === 'Upcoming' && d > TODAY);
+            const matchDate = dateF === 'All' || d === dateF;
+            const matchMeal = mealF === 'All' || (m || '').toUpperCase() === mealF.toUpperCase();
+            card.style.display = (matchScope && matchDate && matchMeal) ? '' : 'none';
+        });
+    }
+
+    function adjustDishQty(qtyKey, unitPrice, delta) {
+        const inp = document.getElementById('qty-' + qtyKey);
+        if (!inp) return;
+        const next = Math.max(1, Math.min(10, (parseInt(inp.value) || 1) + delta));
+        inp.value = next;
+        document.getElementById('tot-' + qtyKey).textContent = (unitPrice * next).toLocaleString();
+    }
+
+    let pendingMmqrForm = null;
+    document.querySelectorAll('.order-dish-form').forEach(form => {
+        form.addEventListener('submit', function(e) {
+            const pm = this.querySelector('input[name="PaymentMethod"]:checked');
+            if (pm && pm.value === 'MMQR' && !this.dataset.mmqrConfirmed) {
+                e.preventDefault();
+                pendingMmqrForm = this;
+                const c = document.getElementById('mmqr-checkout-canvas');
+                c.innerHTML = '';
+                if (typeof QRCode !== 'undefined') {
+                    new QRCode(c, { text: 'MMQR:ORDER:' + Date.now(), width: 180, height: 180, colorDark: '#0f172a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H });
+                }
+                document.getElementById('mmqr-checkout-modal').classList.remove('hidden');
+            }
+        });
+    });
+
+    function confirmMmqrCheckout() {
+        document.getElementById('mmqr-checkout-modal').classList.add('hidden');
+        if (pendingMmqrForm) {
+            pendingMmqrForm.dataset.mmqrConfirmed = '1';
+            pendingMmqrForm.submit();
+        }
+    }
+
+    function scrollToSubstitute(menuId) {
+        const el = document.getElementById('sub-section-' + menuId);
+        if (!el) return;
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('ring-2', 'ring-emerald-400', 'rounded-2xl', 'p-2');
+        setTimeout(() => el.classList.remove('ring-2', 'ring-emerald-400', 'rounded-2xl', 'p-2'), 1800);
+    }
+
+    document.querySelectorAll('.order-form').forEach(form => {
+        form.addEventListener('submit', function(e) {
+            if (this.dataset.danger === 'true' && this.dataset.bypass !== 'true') {
+                e.preventDefault();
+                pendingOrderForm = this;
+                document.getElementById('aw-contains').textContent = this.dataset.allergens || 'Allergen';
+                document.getElementById('aw-profile').textContent = this.dataset.reasons || 'Matches your allergy profile';
+                document.getElementById('allergy-warning-modal').classList.remove('hidden');
+            }
+        });
+    });
+
+    function closeAllergyModal() {
+        pendingOrderForm = null;
+        document.getElementById('allergy-warning-modal').classList.add('hidden');
+    }
+
+    function confirmAllergyOrder() {
+        if (!pendingOrderForm) return;
+        pendingOrderForm.dataset.bypass = 'true';
+        const f = pendingOrderForm;
+        closeAllergyModal();
+        f.submit();
+    }
+</script>
 }

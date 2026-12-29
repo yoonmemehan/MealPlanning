@@ -15,6 +15,8 @@ public class CreateOrderRequestDto
 
     public int Quantity { get; set; } = 1; // Employee = 1 (အလိုအလျောက်), External >= 1
     public bool OverrideWarning { get; set; } = false;
+    public string? PaymentMethod { get; set; }
+    public bool UsePoints { get; set; } = false;
 }
 
 public class UpdateOrderRequestDto

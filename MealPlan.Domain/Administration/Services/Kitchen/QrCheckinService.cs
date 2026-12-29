@@ -106,6 +106,37 @@ public class QrCheckinService : IQrCheckinService
             $"Payment ({method}) received and meal picked up.");
     }
 
+    public async Task<ApiResponse<List<QrCheckinResponse>>> GetPaymentHistoryAsync()
+    {
+        var list = await _db.TblOrders
+            .Include(o => o.User)
+            .Include(o => o.Menu)
+            .Include(o => o.Food)
+            .Where(o => o.PaymentStatus == "PAID" && o.TotalPrice > 0)
+            .OrderByDescending(o => o.UpdatedAt)
+            .Take(100)
+            .Select(o => new QrCheckinResponse
+            {
+                OrderId = o.OrderId,
+                OrderCode = o.OrderCode,
+                CustomerRole = o.User.Role,
+                CustomerName = o.User.FullName,
+                MealType = o.Menu.MealType,
+                FoodName = o.Food != null ? o.Food.Name : "-",
+                Quantity = o.Quantity,
+                TotalPrice = o.TotalPrice,
+                OrderStatus = o.OrderStatus,
+                PaymentStatus = o.PaymentStatus,
+                PaymentMethod = o.PaymentMethod,
+                RequiresPayment = false,
+                ScannedBy = 0,
+                ScannedAt = o.UpdatedAt
+            })
+            .ToListAsync();
+
+        return ApiResponse<List<QrCheckinResponse>>.Ok(list, "Payment history loaded.");
+    }
+
     private async Task LogScanAsync(int? orderId, int scannedBy, string result, DateTime scannedAt)
     {
         _db.TblQrCheckinLogs.Add(new TblQrCheckinLog
@@ -126,7 +157,9 @@ public class QrCheckinService : IQrCheckinService
         CustomerName = o.User.FullName,
         MealType = o.Menu.MealType,
         FoodName = o.Food?.Name ?? "Skipped",
+        FoodImageUrl = o.Food?.ImageUrl,
         Quantity = o.Quantity,
+        DiscountAmount = Math.Max(0m, (o.UnitPrice * o.Quantity) - o.TotalPrice),
         TotalPrice = o.TotalPrice,
         OrderStatus = o.OrderStatus,
         PaymentStatus = o.PaymentStatus,

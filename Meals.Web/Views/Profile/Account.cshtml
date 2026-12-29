@@ -1,95 +1,206 @@
 @model MealPlanning.Models.DTOs.User.UserProfileResponseDto
 @{
-    ViewData["Title"] = "My Account Profile";
+    ViewData["Title"] = "My Profile";
     bool isEmployee = Model.Role == "EMPLOYEE";
+    var initials = string.IsNullOrEmpty(Model.FullName) ? "U" : Model.FullName.Substring(0, 1).ToUpper();
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div class="d-flex align-items-center gap-3">
-        <div class="rounded-circle bg-dark text-white d-flex justify-content-center align-items-center fw-bold fs-4"
-             style="width:56px; height:56px;">
-            @(string.IsNullOrEmpty(Model.FullName) ? "U" : Model.FullName.Substring(0, 1).ToUpper())
-        </div>
-        <div>
-            <h3 class="fw-bold mb-0">@Model.FullName</h3>
-            <span class="badge @(isEmployee ? "bg-success" : "bg-info text-dark")">@Model.Role</span>
-            <span class="text-muted small ms-1">@Model.Email</span>
-        </div>
+<div class="w-full bg-white rounded-3xl border border-slate-200/80 shadow-md overflow-hidden">
+    <div class="h-32 bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 relative overflow-hidden">
+        <div class="pointer-events-none absolute -right-8 -top-8 w-44 h-44 rounded-full bg-white/10 blur-xl"></div>
     </div>
-    <a asp-action="Preferences" class="btn btn-outline-success btn-sm">🥗 Health &amp; Allergy Profile →</a>
+
+    <div class="px-7 pb-7">
+        <div class="flex flex-wrap items-end justify-between gap-4 -mt-14 mb-6">
+            <div class="flex items-end gap-4">
+                <div class="relative">
+                    <img id="prof-photo-preview" src="https://placehold.co/120x120/d1fae5/047857?text=@initials" class="w-28 h-28 rounded-2xl object-cover border-4 border-white shadow-xl bg-white" alt="Profile" />
+                    <label for="prof-photo-input" title="Update Profile Picture" class="absolute -bottom-1 -right-1 w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center cursor-pointer shadow-md hover:bg-emerald-600 transition">
+                        <i class="fa-solid fa-camera text-xs"></i>
+                    </label>
+                    <input type="file" id="prof-photo-input" accept="image/*" class="hidden" />
+                </div>
+                <div class="pb-1">
+                    <h3 class="text-2xl font-extrabold text-slate-900 m-0">@Model.FullName</h3>
+                    <div class="flex flex-wrap items-center gap-2 mt-1">
+                        <span class="inline-block text-xs font-bold px-3 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                            @(isEmployee ? "Company Employee (Free)" : "External Customer • Pay on Pickup (Cash)")
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <a asp-action="Preferences" class="px-4 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold no-underline transition flex items-center gap-1.5">
+                <i class="fa-solid fa-heart-pulse"></i> <span data-i18n="dietary_profile_arrow">Dietary Profile →</span>
+            </a>
+        </div>
+
+        <form asp-action="UpdateProfile" method="post" class="space-y-6">
+            @if (isEmployee)
+            {
+                <!-- Read-Only Organization Information (Employee Only) -->
+                <div class="p-5 rounded-2xl bg-slate-50/90 border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-3.5">
+                        <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5 m-0">
+                            <i class="fa-solid fa-building-shield text-slate-400"></i> Employee Account Details
+                        </h4>
+                        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-200/80 text-slate-600">
+                            <i class="fa-solid fa-lock mr-1"></i>Read Only
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div class="p-3.5 rounded-xl bg-white/80 border border-slate-200/70">
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1"><i class="fa-solid fa-id-badge mr-1"></i>Employee ID</label>
+                            <input readonly value="@(Model.EmployeeId ?? "-")" class="w-full bg-transparent text-sm font-bold text-slate-700 focus:outline-none cursor-default border-0 p-0" />
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-white/80 border border-slate-200/70">
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1"><i class="fa-solid fa-envelope mr-1"></i>Company Email</label>
+                            <input readonly value="@Model.Email" class="w-full bg-transparent text-sm font-bold text-slate-700 focus:outline-none cursor-default border-0 p-0" />
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
+                            <label class="block text-[10px] font-bold text-emerald-600 uppercase tracking-wider mb-1"><i class="fa-solid fa-wallet mr-1"></i>Meal Payment</label>
+                            <input readonly value="Free / Covered" class="w-full bg-transparent text-sm font-bold text-emerald-700 focus:outline-none cursor-default border-0 p-0" />
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <!-- Read-Only Account Information (External Customer Only) -->
+                <div class="p-5 rounded-2xl bg-slate-50/90 border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-3.5">
+                        <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5 m-0">
+                            <i class="fa-solid fa-shield-check text-slate-400"></i> <span data-i18n="cust_acc_details">Customer Account Details</span>
+                        </h4>
+                        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-200/80 text-slate-600">
+                            <i class="fa-solid fa-lock mr-1"></i>Read Only
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="p-3.5 rounded-xl bg-white/80 border border-slate-200/70">
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1"><i class="fa-solid fa-user-tag mr-1"></i>Account Type</label>
+                            <input readonly value="External Customer" class="w-full bg-transparent text-sm font-bold text-sky-700 focus:outline-none cursor-default border-0 p-0" />
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/70">
+                            <label class="block text-[10px] font-bold text-amber-600 uppercase tracking-wider mb-1"><i class="fa-solid fa-wallet mr-1"></i>Meal Payment Type</label>
+                            <input readonly value="Pay on Pickup (Cash)" class="w-full bg-transparent text-sm font-bold text-amber-700 focus:outline-none cursor-default border-0 p-0" />
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-white/80 border border-slate-200/70">
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1"><i class="fa-solid fa-envelope mr-1"></i>Registered Email</label>
+                            <input readonly value="@Model.Email" class="w-full bg-transparent text-sm font-bold text-slate-700 focus:outline-none cursor-default border-0 p-0" />
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- Editable Personal Information -->
+            <div class="p-5 rounded-2xl bg-emerald-50/40 border border-emerald-200/70">
+                <div class="flex items-center justify-between mb-3.5">
+                    <h4 class="text-xs font-extrabold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5 m-0">
+                        <i class="fa-solid fa-user-pen text-emerald-600"></i> <span data-i18n="personal_info">Personal Information</span>
+                    </h4>
+                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700">
+                        <i class="fa-solid fa-pen mr-1"></i><span data-i18n="editable">Editable</span>
+                    </span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5" data-i18n="full_name">Full Name</label>
+                        <input type="text" name="FullName" value="@Model.FullName" required placeholder="Enter your full name" class="w-full px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-sm font-medium focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5" data-i18n="phone_num">Phone Number</label>
+                        <input type="tel" name="Phone" value="@Model.Phone" required placeholder="09xxxxxxxxx" class="w-full px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-sm font-medium focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition" />
+                    </div>
+                </div>
+                <div class="flex justify-end pt-4">
+                    <button type="submit" class="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-sm font-bold shadow-md shadow-emerald-200 flex items-center gap-2 transition">
+                        <i class="fa-solid fa-floppy-disk"></i> <span data-i18n="save_profile">Save Profile Changes</span>
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        <!-- Change Password Section -->
+        <form asp-action="ChangePassword" method="post" class="mt-6 p-5 rounded-2xl bg-slate-50/90 border border-slate-200/80 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h4 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-1.5 m-0">
+                        <i class="fa-solid fa-key text-indigo-600"></i> <span data-i18n="change_pw">Change Password</span>
+                    </h4>
+                    <p class="text-[11px] text-slate-500 mt-0.5 mb-0" data-i18n="pw_policy_sub">Managed under Company Security Policy (8+ chars, Uppercase, Number &amp; Symbol)</p>
+                </div>
+                <span data-i18n="pw_policy_badge" class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    @(isEmployee ? "Company Policy" : "Password Policy")
+                </span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5" data-i18n="cur_pw">Current Password</label>
+                    <div class="relative">
+                        <input type="password" name="CurrentPassword" id="prof-cur-pass" required autocomplete="new-password" placeholder="••••••••" class="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm pr-10 focus:outline-none focus:border-indigo-500" />
+                        <button type="button" onclick="togglePassword('prof-cur-pass', this)" class="absolute right-3 top-2.5 text-slate-400 hover:text-indigo-600"><i class="fa-regular fa-eye"></i></button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5" data-i18n="new_pw">New Password</label>
+                    <div class="relative">
+                        <input type="password" name="NewPassword" id="prof-new-pass" required autocomplete="new-password" placeholder="Strong password" class="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm pr-10 focus:outline-none focus:border-indigo-500" />
+                        <button type="button" onclick="togglePassword('prof-new-pass', this)" class="absolute right-3 top-2.5 text-slate-400 hover:text-indigo-600"><i class="fa-regular fa-eye"></i></button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5" data-i18n="confirm_new_pw">Confirm New Password</label>
+                    <div class="relative">
+                        <input type="password" name="ConfirmNewPassword" id="prof-confirm-pass" required autocomplete="new-password" placeholder="Re-enter password" class="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm pr-10 focus:outline-none focus:border-indigo-500" />
+                        <button type="button" onclick="togglePassword('prof-confirm-pass', this)" class="absolute right-3 top-2.5 text-slate-400 hover:text-indigo-600"><i class="fa-regular fa-eye"></i></button>
+                    </div>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div class="flex items-center gap-2 text-xs text-slate-500">
+                    <div class="w-28 h-1.5 bg-slate-200 rounded-full overflow-hidden"><div id="prof-pw-bar" class="h-full w-0 bg-slate-200 transition-all"></div></div>
+                    <span id="prof-pw-text" data-i18n="policy_strength" class="text-[11px] font-medium">Policy strength</span>
+                </div>
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-bold shadow-sm transition flex items-center gap-2">
+                    <i class="fa-solid fa-shield-halved"></i> <span data-i18n="update_pw">Update Password</span>
+                </button>
+            </div>
+        </form>
+    </div>
 </div>
 
-<div class="row g-4">
-    <!-- Left: Account Info & Update Profile -->
-    <div class="col-md-7">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-header bg-white fw-bold border-bottom py-3">
-                 Account Information
-            </div>
-            <div class="card-body p-4">
-                <form asp-action="UpdateProfile" method="post">
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label class="form-label small text-muted">Email (Read-Only)</label>
-                            <input type="text" class="form-control bg-light" value="@Model.Email" readonly />
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label small text-muted">Role (Read-Only)</label>
-                            <input type="text" class="form-control bg-light" value="@Model.Role" readonly />
-                        </div>
-
-                        @if (isEmployee)
-                        {
-                            <div class="col-md-6">
-                                <label class="form-label small text-muted">Employee ID (Read-Only)</label>
-                                <input type="text" class="form-control bg-light" value="@Model.EmployeeId" readonly />
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label small text-muted">Department (Read-Only)</label>
-                                <input type="text" class="form-control bg-light" value="@Model.Department" readonly />
-                            </div>
-                        }
-
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold">Full Name</label>
-                            <input type="text" name="FullName" class="form-control" value="@Model.FullName" required />
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold">Phone Number</label>
-                            <input type="text" name="Phone" class="form-control" value="@Model.Phone" placeholder="09791234567" required />
-                        </div>
-                    </div>
-                    <div class="mt-4 text-end">
-                        <button type="submit" class="btn btn-dark px-4">💾 Update Profile</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- Right: Change Password -->
-    <div class="col-md-5">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-header bg-white fw-bold border-bottom py-3">
-                🔐 Change Password
-            </div>
-            <div class="card-body p-4">
-                <form asp-action="ChangePassword" method="post">
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">Current Password</label>
-                        <input type="password" name="CurrentPassword" class="form-control" required />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">New Password (၈+ လုံး၊ စာလုံး+ဂဏန်း)</label>
-                        <input type="password" name="NewPassword" class="form-control" required />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">Confirm New Password</label>
-                        <input type="password" name="ConfirmNewPassword" class="form-control" required />
-                    </div>
-                    <button type="submit" class="btn btn-outline-dark w-100">🔑 Update Password</button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
+@section Scripts {
+<script>
+    function togglePassword(id, btn) {
+        const inp = document.getElementById(id);
+        const isPw = inp.type === 'password';
+        inp.type = isPw ? 'text' : 'password';
+        btn.querySelector('i').classList.toggle('fa-eye');
+        btn.querySelector('i').classList.toggle('fa-eye-slash');
+    }
+    document.getElementById('prof-photo-input').addEventListener('change', function(e) {
+        const file = e.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => { document.getElementById('prof-photo-preview').src = ev.target.result; };
+        reader.readAsDataURL(file);
+    });
+    document.getElementById('prof-new-pass').addEventListener('input', function() {
+        const pw = this.value;
+        let score = 0;
+        if (pw.length >= 8) score++;
+        if (/[A-Z]/.test(pw)) score++;
+        if (/[0-9]/.test(pw)) score++;
+        if (/[^A-Za-z0-9]/.test(pw)) score++;
+        const pct = ['0%', '25%', '50%', '75%', '100%'][score];
+        const col = ['bg-slate-200', 'bg-rose-500', 'bg-amber-500', 'bg-sky-500', 'bg-emerald-500'][score];
+        const lbl = ['Too weak', 'Weak', 'Fair', 'Good', 'Strong (Policy Met)'][score];
+        const bar = document.getElementById('prof-pw-bar');
+        bar.style.width = pct;
+        bar.className = 'h-full transition-all ' + col;
+        document.getElementById('prof-pw-text').textContent = lbl;
+    });
+</script>
+}

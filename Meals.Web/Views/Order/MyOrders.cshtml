@@ -1,141 +1,678 @@
 @model List<MealPlanning.Models.DTOs.User.OrderResponseDto>
 @{
-    ViewData["Title"] = "My Orders & History";
+    var tabParam = Context.Request.Query["tab"].ToString();
+    var isQrTab = tabParam == "active";
+    var isWalletTab = tabParam == "wallet";
+    var isOrderHistoryTab = tabParam == "orderhistory";
+    ViewData["Title"] = isQrTab ? "QR Tickets" : (isWalletTab ? "Payment History" : (isOrderHistoryTab ? "Order History" : "My Orders"));
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="fw-bold mb-0"> My Meal Order History</h3>
-    <a asp-controller="Menu" asp-action="Index" class="btn btn-primary btn-sm">+ ဟင်းထပ်မှာရန်</a>
-</div>
+<div class="space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            @if (isQrTab)
+            {
+                <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight m-0" data-i18n="qr_tickets_title">QR Tickets</h2>
+                <p class="text-xs text-slate-500 mt-0.5 mb-0" data-i18n="qr_tickets_sub">Your active meal pickup QR tickets</p>
+            }
+            else if (isWalletTab)
+            {
+                <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight m-0" data-i18n="payment_history_title">Payment History</h2>
+                <p class="text-xs text-slate-500 mt-0.5 mb-0" data-i18n="payment_history_sub">Your payment and refund records</p>
+            }
+            else if (isOrderHistoryTab)
+            {
+                <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight m-0" data-i18n="order_history_title">Order History</h2>
+                <p class="text-xs text-slate-500 mt-0.5 mb-0" data-i18n="order_history_sub">All your meal orders and payment statuses</p>
+            }
+            else
+            {
+                <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight m-0" data-i18n="my_orders_title">My Orders</h2>
+                <p class="text-xs text-slate-500 mt-0.5 mb-0" data-i18n="my_orders_sub">Track your order history and meal ratings</p>
+            }
+        </div>
+        @if (!isQrTab && !isWalletTab && !isOrderHistoryTab)
+        {
+            <div class="flex items-center gap-2">
+                <a asp-controller="Menu" asp-action="Index" data-i18n="order_meal_btn" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold no-underline shadow-sm transition">
+                    + Order Meal
+                </a>
+            </div>
+        }
+    </div>
 
-@if (!Model.Any())
-{
-    <div class="alert alert-info">မှာယူထားသော Order မှတ်တမ်း မရှိသေးပါ။</div>
-}
-else
-{
-    <div class="table-responsive bg-white rounded shadow-sm p-3">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-dark">
-                <tr>
-                    <th>Order Code</th>
-                    <th>Date / Meal</th>
-                    <th>Dish</th>
-                    <th>Qty / Price</th>
-                    <th>Status</th>
-                    <th>Payment</th>
-                    <th class="text-end">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var o in Model)
-                {
-                    var statusBadge = o.OrderStatus == "CONFIRMED" ? "bg-primary"
-                                    : o.OrderStatus == "PICKED_UP" ? "bg-success"
-                                    : o.OrderStatus == "SKIPPED" ? "bg-warning text-dark" : "bg-secondary";
-                    <tr>
-                        <td class="fw-bold">@o.OrderCode</td>
-                        <td>
-                            <div>@o.MenuDate.ToString("dd MMM yyyy")</div>
-                            <small class="text-muted">@o.MealType</small>
-                        </td>
-                        <td>
-                            @if (o.SelectionType == "SKIP")
+    @if (!isQrTab && !isWalletTab && !isOrderHistoryTab)
+    {
+        <div id="orders-history-filters" class="flex flex-wrap gap-2">
+            <button type="button" onclick="setHistoryFilter('All')" data-hf="All" class="hf-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white shadow-sm transition">All</button>
+            <button type="button" onclick="setHistoryFilter('CONFIRMED')" data-hf="CONFIRMED" class="hf-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Confirmed</button>
+            <button type="button" onclick="setHistoryFilter('PICKED_UP')" data-hf="PICKED_UP" class="hf-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Picked Up</button>
+            <button type="button" onclick="setHistoryFilter('CANCELLED')" data-hf="CANCELLED" class="hf-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Cancelled</button>
+            @if (User.IsInRole("EMPLOYEE"))
+            {
+                <button type="button" onclick="setHistoryFilter('SKIPPED')" data-hf="SKIPPED" class="hf-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Skipped Meals</button>
+            }
+        </div>
+    }
+
+    @if (User.IsInRole("EMPLOYEE") && !isQrTab && !isOrderHistoryTab)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var skipPts = Model.Count(o => o.OrderStatus == "SKIPPED");
+        var fbPts = Model.Count(o => o.FeedbackRating != null);
+        var pickPts = Model.Count(o => o.OrderStatus == "PICKED_UP");
+        var noShowPts = Model.Count(o => o.OrderStatus == "CONFIRMED" && o.MenuDate < today);
+        var wellnessPts = Math.Max(0, skipPts + fbPts + pickPts - noShowPts);
+        <div class="bg-gradient-to-r from-emerald-600 to-teal-600 rounded-3xl p-5 text-white shadow-md flex flex-wrap items-center justify-between gap-4 mb-4">
+            <div>
+                <div class="text-xs uppercase tracking-wider text-emerald-100 font-bold"><i class="fa-solid fa-leaf mr-1"></i>Employee Wellness &amp; Eco Points</div>
+                <div class="text-3xl font-extrabold mt-1">@wellnessPts <span class="text-base font-bold text-emerald-100">Points</span></div>
+                <div class="text-[11px] text-emerald-50 mt-1">
+                    Skip (+@skipPts) &bull; Picked Up (+@pickPts) &bull; Feedback (+@fbPts) &bull; No-Show (-@noShowPts)
+                </div>
+            </div>
+            <div class="px-4 py-2.5 rounded-2xl bg-white/15 backdrop-blur-sm text-xs font-bold">
+                🎁 Redeemable for Premium Dish / Voucher / Wellness Score
+            </div>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                    <h3 class="text-base font-extrabold text-slate-900 m-0"><i class="fa-regular fa-calendar-days text-emerald-600 mr-1.5"></i>Meal History Calendar</h3>
+                    <p class="text-[11px] text-slate-500 m-0">Monthly view of meals you ate or skipped</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="changeCalMonth(-1)" class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">&lt;</button>
+                    <span id="cal-month-label" class="text-xs font-extrabold text-slate-800 min-w-[110px] text-center"></span>
+                    <button type="button" onclick="changeCalMonth(1)" class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">&gt;</button>
+                </div>
+            </div>
+            <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold text-slate-400 mb-1.5">
+                <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+            </div>
+            <div id="meal-cal-grid" class="grid grid-cols-7 gap-1.5 text-center text-xs"></div>
+            <div class="flex flex-wrap gap-3 mt-3 pt-3 border-t border-slate-100 text-[11px] text-slate-600">
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Picked Up (စားခဲ့)</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Skipped (လွှတ်ခဲ့)</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500 inline-block"></span> Confirmed</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block"></span> Cancelled</span>
+            </div>
+        </div>
+    }
+
+    @if (isWalletTab)
+    {
+        var totalPaidMmk = Model.Where(o => o.PaymentStatus == "PAID" && o.TotalPrice > 0).Sum(o => o.TotalPrice);
+        var earnedPoints = (int)(totalPaidMmk / 1000m);
+        <div id="wallet-history-section" class="space-y-4">
+            <!-- Loyalty Points Card (External Customer) -->
+            <div class="bg-gradient-to-r from-amber-500 to-orange-500 rounded-3xl p-5 text-white shadow-md flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <div class="text-xs uppercase tracking-wider text-amber-100 font-bold"><i class="fa-solid fa-star mr-1"></i>Loyalty Points</div>
+                    <div class="text-3xl font-extrabold mt-1">@earnedPoints <span class="text-base font-bold text-amber-100">Points</span></div>
+                    <div class="text-xs text-amber-50 mt-1">1,000 MMK = 1 Point &bull; 10 Points = 1,000 MMK Discount</div>
+                </div>
+                <div class="px-4 py-2 rounded-2xl bg-white/20 backdrop-blur-sm text-xs font-bold">
+                    @if (earnedPoints >= 10)
+                    {
+                        <span>&#10004; @((earnedPoints / 10) * 1000) MMK Discount Available</span>
+                    }
+                    else
+                    {
+                        <span>Need @(10 - earnedPoints) more pts for 1,000 MMK off</span>
+                    }
+                </div>
+            </div>
+
+            <!-- Payment History Table -->
+            <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
+                <h3 class="text-base font-extrabold text-slate-900 mb-3"><i class="fa-solid fa-clock-rotate-left text-indigo-600 mr-1.5"></i>Payment History</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-slate-500">
+                                <th class="py-2 pr-3">Date</th>
+                                <th class="py-2 pr-3">Type</th>
+                                <th class="py-2 pr-3">Ref</th>
+                                <th class="py-2 pr-3">Method</th>
+                                <th class="py-2 pr-3">Amount</th>
+                                <th class="py-2">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="wallet-tx-tbody">
+                            @foreach (var tx in Model.Where(o => o.TotalPrice > 0 && (o.PaymentStatus == "PAID" || o.PaymentStatus == "REFUNDED")))
                             {
-                                <span class="text-muted fst-italic"> Skipped Meal</span>
+                                var isRefund = tx.PaymentStatus == "REFUNDED";
+                                <tr class="border-b border-slate-100">
+                                    <td class="py-2.5 pr-3 text-slate-600">@tx.MenuDate.ToString("yyyy-MM-dd")</td>
+                                    <td class="py-2.5 pr-3 font-bold @(isRefund ? "text-blue-600" : "text-rose-600")">@(isRefund ? "Refund" : "Payment")</td>
+                                    <td class="py-2.5 pr-3 font-mono font-semibold text-slate-800">@tx.OrderCode</td>
+                                    <td class="py-2.5 pr-3 text-slate-600">@(string.IsNullOrWhiteSpace(tx.PaymentMethod) ? "Wallet" : tx.PaymentMethod)</td>
+                                    <td class="py-2.5 pr-3 font-bold @(isRefund ? "text-blue-600" : "text-rose-600")">@(isRefund ? "+" : "-")@tx.TotalPrice.ToString("N0")</td>
+                                    <td class="py-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold @(isRefund ? "bg-blue-100 text-blue-700" : "bg-rose-100 text-rose-700")">@(isRefund ? "Refunded" : "Paid")</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (isOrderHistoryTab)
+    {
+        <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead class="bg-slate-800 text-white text-xs font-bold">
+                        <tr>
+                            <th class="py-3.5 px-5" data-i18n="th_date">Date</th>
+                            <th class="py-3.5 px-4" data-i18n="th_order_code">Order Code</th>
+                            <th class="py-3.5 px-4" data-i18n="th_dish">Dish</th>
+                            <th class="py-3.5 px-4" data-i18n="th_method">Method</th>
+                            <th class="py-3.5 px-4" data-i18n="th_amount">Amount</th>
+                            <th class="py-3.5 px-5" data-i18n="th_status">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach (var tx in Model)
+                        {
+                            <tr class="hover:bg-slate-50/80 transition">
+                                <td class="py-3.5 px-5 text-slate-600 whitespace-nowrap">@tx.MenuDate.ToString("yyyy-MM-dd")</td>
+                                <td class="py-3.5 px-4 font-mono font-semibold text-slate-800 whitespace-nowrap">@tx.OrderCode</td>
+                                <td class="py-3.5 px-4 text-slate-800 font-medium">@tx.FoodName &times; @tx.Quantity</td>
+                                <td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold text-[11px]">@(string.IsNullOrWhiteSpace(tx.PaymentMethod) ? "NONE" : tx.PaymentMethod)</span></td>
+                                <td class="py-3.5 px-4 font-bold text-emerald-700 whitespace-nowrap">@tx.TotalPrice.ToString("N0") MMK</td>
+                                <td class="py-3.5 px-5">
+                                    @if (tx.OrderStatus == "CANCELLED")
+                                    {
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">CANCELLED</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold @(tx.PaymentStatus == "PAID" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700")">@tx.PaymentStatus</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    @if (!isWalletTab && !isOrderHistoryTab && !Model.Any())
+    {
+        <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center text-sm text-slate-400">
+            <span data-i18n="no_orders_yet">No orders found yet.</span> <a asp-controller="Menu" asp-action="Index" data-i18n="explore_menu_link" class="text-emerald-600 font-bold">Explore Menu</a>
+        </div>
+    }
+    @if (!isWalletTab && !isOrderHistoryTab && Model.Any())
+    {
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="user-orders-list">
+            @foreach (var o in Model)
+            {
+                var headerGrad = o.OrderStatus == "CONFIRMED" ? "from-emerald-600 to-teal-600"
+                               : o.OrderStatus == "PICKED_UP" ? "from-indigo-600 to-blue-600"
+                               : o.OrderStatus == "SKIPPED" ? "from-amber-500 to-orange-500"
+                               : "from-rose-500 to-pink-600";
+                var isSkipped = o.SelectionType == "SKIP" || o.OrderStatus == "SKIPPED";
+                var isPicked = o.OrderStatus == "PICKED_UP";
+
+                <div class="order-ticket-card bg-white rounded-3xl border border-slate-200/80 shadow-md hover:shadow-lg transition overflow-hidden flex flex-col justify-between" data-status="@o.OrderStatus">
+                    <!-- Colored Ticket Header -->
+                    <div class="bg-gradient-to-r @headerGrad px-5 py-3.5 text-white flex items-center justify-between">
+                        <div>
+                            <span class="font-extrabold text-sm tracking-wide">@o.MealType</span>
+                            <span class="text-xs text-white/80 ml-1.5">• @o.MenuDate.ToString("yyyy-MM-dd")</span>
+                        </div>
+                        <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-sm">@o.OrderStatus</span>
+                    </div>
+
+                    <div class="p-5 space-y-3.5">
+                        <div class="flex items-center justify-between text-xs text-slate-400">
+                            <span class="font-semibold text-slate-500"><i class="fa-solid fa-hashtag mr-0.5"></i>@o.OrderCode</span>
+                            <span>@(isSkipped ? "No meal" : o.SelectionType)</span>
+                        </div>
+
+                        <div class="bg-slate-50 border border-dashed border-slate-200 rounded-2xl px-4 py-3 flex justify-between items-center text-sm">
+                            <span class="font-semibold text-slate-800">@(isSkipped ? "Skipped Meal" : $"{o.FoodName} × {o.Quantity}")</span>
+                            @if (isSkipped)
+                            {
+                                <span class="text-xs font-bold text-slate-400">-</span>
+                            }
+                            else if (User.IsInRole("EMPLOYEE") || o.PaymentStatus == "COMPANY_COVERED")
+                            {
+                                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Company Covered</span>
                             }
                             else
                             {
-                                <div>@o.FoodName</div>
-                                <span class="badge bg-light text-dark border">@o.SelectionType</span>
+                                <span class="text-xs font-bold text-emerald-700">@(o.TotalPrice == 0 ? "Free" : $"{o.TotalPrice:N0} MMK")</span>
                             }
-                        </td>
-                        <td>
-                            @if (o.SelectionType != "SKIP")
+                        </div>
+
+                        @if (!isSkipped)
+                        {
+                            <div class="flex justify-between items-center text-sm font-bold pt-1">
+                                <span class="text-slate-600">Total</span>
+                                <span class="text-emerald-700">@(o.TotalPrice == 0 ? "Free (Company Covered)" : $"{o.TotalPrice:N0} MMK")</span>
+                            </div>
+                        }
+
+                        @if (o.OrderStatus == "CONFIRMED")
+                        {
+                            if (isQrTab)
                             {
-                                <div>Qty: @o.Quantity</div>
-                                <small class="fw-semibold">@(o.TotalPrice == 0 ? "Free" : $"{o.TotalPrice:N0} Ks")</small>
+                                <button type="button" onclick="showQR('@o.OrderCode', '@o.QrToken')" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-2 transition">
+                                    <i class="fa-solid fa-qrcode text-sm"></i> Show Pickup QR Ticket
+                                </button>
                             }
-                        </td>
-                        <td><span class="badge @statusBadge">@o.OrderStatus</span></td>
-                        <td><span class="badge bg-light text-dark border">@o.PaymentStatus</span></td>
-                        <td class="text-end">
-                            <div class="d-flex justify-content-end gap-1 flex-wrap">
-                                @if (o.OrderStatus == "CONFIRMED" || o.OrderStatus == "PICKED_UP")
+                            else
+                            {
+                                <div class="grid @(o.CanModify ? "grid-cols-3" : "grid-cols-2") gap-2 pt-2">
+                                    <button type="button" onclick="showQR('@o.OrderCode', '@o.QrToken')" class="py-2.5 px-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition">
+                                        <i class="fa-solid fa-qrcode"></i> Show QR
+                                    </button>
+                                    @if (!o.CanModify)
+                                    {
+                                        <button type="button" disabled class="py-2.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-semibold cursor-not-allowed">Cutoff Passed</button>
+                                    }
+                                    else
+                                    {
+                                        <a asp-action="Edit" asp-route-id="@o.OrderId" class="py-2.5 px-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-bold flex items-center justify-center gap-1 no-underline transition">
+                                            <i class="fa-solid fa-pen-to-square"></i> Edit
+                                        </a>
+                                        <form asp-action="Cancel" asp-route-id="@o.OrderId" method="post" class="m-0" onsubmit="return confirm('Cancel this order?');">
+                                            <button type="submit" class="w-full py-2.5 px-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-xs font-bold transition">Cancel</button>
+                                        </form>
+                                    }
+                                </div>
+                            }
+                        }
+
+                        @if (isPicked)
+                        {
+                            <div class="flex gap-2">
+                                <button type="button" onclick="openFeedbackModal('@o.OrderId', '@o.OrderCode — @o.FoodName')" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition">
+                                    <i class="fa-solid fa-star"></i> Rate &amp; Give Feedback
+                                </button>
+                                @if (o.PaymentStatus == "PAID")
                                 {
-                                    <a asp-action="QrTicket" asp-route-id="@o.OrderId" class="btn btn-dark btn-sm"> Show QR</a>
-                                }
-                                @if (o.CanModify)
-                                {
-                                    <a asp-action="Edit" asp-route-id="@o.OrderId" class="btn btn-outline-primary btn-sm">Edit</a>
-                                    <form asp-action="Cancel" method="post" class="m-0"
-                                          onsubmit="return confirm('ဤ Order ကို Cancel လုပ်မှာ သေချာပါသလား?');">
-                                        <input type="hidden" name="id" value="@o.OrderId" />
-                                        <button type="submit" class="btn btn-outline-danger btn-sm"> Cancel</button>
-                                    </form>
-                                }
-                                @if (o.OrderStatus == "PICKED_UP" && !o.HasFeedback)
-                                {
-                                    <button type="button" class="btn btn-warning btn-sm"
-                                            onclick="openFeedbackModal(@o.OrderId, '@o.FoodName')">
-                                         Rate
+                                    <button type="button"
+                                            onclick="openReceiptModal('@o.OrderId', '@o.OrderCode', '@o.MenuDate.ToString("yyyy-MM-dd")', '@o.MealType', '@Html.Raw(o.FoodName?.Replace("'", "\\'"))', @o.Quantity, @o.TotalPrice, '@o.PaymentMethod')"
+                                            class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition">
+                                        <i class="fa-solid fa-receipt"></i> Receipt
                                     </button>
                                 }
-                                @if (o.HasFeedback)
-                                {
-                                    <span class="badge bg-warning text-dark"> @o.FeedbackRating / 5</span>
-                                }
                             </div>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-}
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
 
-<!-- Star Rating & Feedback Modal -->
-<div class="modal fade" id="feedbackModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form asp-action="SubmitFeedback" method="post">
-                <div class="modal-header">
-                    <h5 class="modal-title fw-bold"> Meal Rating &amp; Feedback</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+<!-- QR Modal -->
+<div id="qr-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-6 max-w-xs w-full text-center shadow-xl">
+        <h3 class="font-bold text-lg text-slate-900 mb-1" id="modal-qr-code">ORD-1001</h3>
+        <p class="text-xs text-slate-500 mb-4">Show this QR code at the counter</p>
+        <div id="qrcode-canvas" class="flex justify-center mb-4"></div>
+        <p class="text-[11px] text-slate-400 mb-3">No personal information is stored in this QR.</p>
+        <div class="bg-sky-50 border border-sky-200/80 rounded-xl p-2.5 text-[11px] text-sky-800 text-left flex items-start gap-2 mb-4">
+            <i class="fa-solid fa-circle-info text-sky-500 mt-0.5 shrink-0"></i>
+            <span>Dietary recommendations are guidance only, not medical advice. Please verify ingredients with kitchen staff if you have allergies.</span>
+        </div>
+        <button type="button" onclick="document.getElementById('qr-modal').classList.add('hidden')" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold">Close</button>
+    </div>
+</div>
+
+<!-- Rating & Feedback Modal -->
+<div id="feedback-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-lg text-slate-900 m-0">Rate &amp; Feedback</h3>
+            <button type="button" onclick="document.getElementById('feedback-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <p class="text-xs text-slate-500 mb-4" id="fb-dish-label">Order feedback</p>
+        <form asp-action="SubmitFeedback" method="post">
+            <input type="hidden" name="OrderId" id="fb-order-id" />
+            <input type="hidden" name="Rating" id="fb-rating-value" value="5" />
+            <div class="mb-4">
+                <label class="block text-xs font-semibold text-slate-600 mb-2">Star Rating (1–5)</label>
+                <div class="flex items-center gap-2 text-2xl" id="fb-star-picker">
+                    @for (int s = 1; s <= 5; s++)
+                    {
+                        <button type="button" onclick="setStarRating(@s)" data-star="@s" class="fb-star text-amber-400 hover:scale-110 transition"><i class="fa-solid fa-star"></i></button>
+                    }
                 </div>
-                <div class="modal-body">
-                    <input type="hidden" id="fbOrderId" name="OrderId" />
-                    <p class="mb-3">ဟင်းအမည်: <strong id="fbFoodName"></strong></p>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Star Rating (1 - 5)</label>
-                        <select name="Rating" class="form-select" required>
-                            <option value="5"> (5 - အရမ်းကောင်း)</option>
-                            <option value="4"> (4 - ကောင်း)</option>
-                            <option value="3"> (3 - သင့်တင့်)</option>
-                            <option value="2"> (2 - နည်းနည်းလို)</option>
-                            <option value="1"> (1 - မကြိုက်)</option>
-                        </select>
+            </div>
+            <div class="mb-4">
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Short Feedback</label>
+                <textarea name="Comment" id="fb-comment" rows="3" maxlength="200" placeholder="Share your thoughts about this meal..."
+                          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"></textarea>
+            </div>
+            <div class="flex gap-2">
+                <button type="button" onclick="document.getElementById('feedback-modal').classList.add('hidden')" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold text-slate-600">Cancel</button>
+                <button type="submit" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">Submit</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Receipt Modal -->
+<div id="receipt-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl">
+        <div id="receipt-printable" class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="bg-slate-900 text-white px-5 py-4 text-center">
+                <div class="text-xs uppercase tracking-widest text-emerald-400 font-bold">Smart Canteen</div>
+                <div class="text-base font-extrabold mt-0.5">Payment Receipt</div>
+            </div>
+            <div class="p-5 space-y-3 text-xs text-slate-600">
+                <div class="space-y-1.5 pb-3 border-b border-slate-100">
+                    <div class="flex justify-between"><span>Receipt No</span><span id="rcp-no" class="font-mono font-bold text-slate-900"></span></div>
+                    <div class="flex justify-between"><span>Date</span><span id="rcp-date" class="font-medium text-slate-800"></span></div>
+                    <div class="flex justify-between"><span>Order ID</span><span id="rcp-order" class="font-mono font-semibold text-slate-800"></span></div>
+                    <div class="flex justify-between"><span>Customer</span><span id="rcp-customer" class="font-semibold text-slate-800"></span></div>
+                </div>
+                <div class="space-y-1.5 pb-3 border-b border-slate-100">
+                    <div class="flex justify-between"><span>Meal</span><span id="rcp-meal" class="font-semibold text-slate-800"></span></div>
+                    <div class="flex justify-between"><span>Dish</span><span id="rcp-dish" class="font-bold text-slate-900"></span></div>
+                    <div class="flex justify-between"><span>Quantity</span><span id="rcp-qty" class="font-semibold text-slate-800"></span></div>
+                    <div class="flex justify-between"><span>Unit Price</span><span id="rcp-unit" class="font-semibold text-slate-800"></span></div>
+                </div>
+                <div class="space-y-1.5 pt-1">
+                    <div class="flex justify-between items-center text-sm font-extrabold text-slate-900">
+                        <span>Total Paid</span>
+                        <span id="rcp-total" class="text-emerald-600"></span>
                     </div>
-                    <div class="mb-2">
-                        <label class="form-label">Short Feedback (Optional)</label>
-                        <textarea name="Comment" class="form-control" rows="3" maxlength="500" placeholder="အရသာ၊ ဆီ/အငန် စသည်..."></textarea>
+                    <div class="flex justify-between"><span>Payment</span><span id="rcp-payment" class="font-semibold text-slate-800"></span></div>
+                    <div class="flex justify-between items-center">
+                        <span>Status</span>
+                        <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px]">PAID &#10004;</span>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Submit Feedback</button>
-                </div>
-            </form>
+                <div class="text-center pt-2 text-[11px] text-slate-400 font-medium">Thank you for dining with us!</div>
+            </div>
+        </div>
+        <div class="flex gap-2 mt-4 print:hidden">
+            <button type="button" onclick="window.print()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                <i class="fa-solid fa-print mr-1"></i> Print / Save PDF
+            </button>
+            <button type="button" onclick="document.getElementById('receipt-modal').classList.add('hidden')" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                Close
+            </button>
         </div>
     </div>
 </div>
 
+<!-- MMQR QR Modal -->
+<div id="mmqr-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl space-y-3">
+        <h4 class="font-extrabold text-slate-900 m-0">MMQR Payment</h4>
+        <p class="text-xs text-slate-500 m-0">Scan this MMQR code with any Myanmar banking / wallet app</p>
+        <div id="mmqr-canvas" class="flex justify-center py-2"></div>
+        <div id="mmqr-amount-label" class="text-sm font-extrabold text-emerald-700"></div>
+        <button type="button" onclick="document.getElementById('mmqr-modal').classList.add('hidden')" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">Done</button>
+    </div>
+</div>
+
 @section Scripts {
-    <script>
-        function openFeedbackModal(orderId, foodName) {
-            document.getElementById('fbOrderId').value = orderId;
-            document.getElementById('fbFoodName').innerText = foodName;
-            new bootstrap.Modal(document.getElementById('feedbackModal')).show();
+<script>
+    let currentOrdersSubTab = '@(isQrTab ? "active" : "history")';
+    let currentHistoryFilter = 'All';
+
+    function setHistoryFilter(filter) {
+        currentHistoryFilter = filter;
+        document.querySelectorAll('.hf-btn').forEach(btn => {
+            const active = btn.dataset.hf === filter;
+            btn.classList.toggle('bg-slate-900', active);
+            btn.classList.toggle('text-white', active);
+            btn.classList.toggle('bg-white', !active);
+            btn.classList.toggle('border', !active);
+            btn.classList.toggle('text-slate-600', !active);
+        });
+        filterOrderCards();
+
+    @if (User.IsInRole("EMPLOYEE") && !isQrTab && !isOrderHistoryTab && !isWalletTab)
+    {
+        var todayDate = DateOnly.FromDateTime(DateTime.Today);
+        var skipPts = Model.Count(o => o.OrderStatus == "SKIPPED");
+        var fbPts = Model.Count(o => o.FeedbackRating != null);
+        var healthyPts = Model.Count(o => o.OrderStatus == "PICKED_UP");
+        var noShowPts = Model.Count(o => o.OrderStatus == "CONFIRMED" && o.MenuDate < todayDate);
+        var wellnessScore = Math.Max(0, skipPts + fbPts + healthyPts - noShowPts);
+        <div class="bg-gradient-to-r from-emerald-600 to-teal-600 rounded-3xl p-5 text-white shadow-md flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <div class="text-xs uppercase tracking-wider text-emerald-100 font-bold"><i class="fa-solid fa-leaf mr-1"></i>Employee Wellness &amp; Eco Score</div>
+                <div class="text-3xl font-extrabold mt-1">@wellnessScore <span class="text-base font-bold text-emerald-100">Points</span></div>
+                <div class="text-xs text-emerald-50 mt-1">
+                    Skip (+@skipPts) &bull; Feedback (+@fbPts) &bull; Healthy Meal (+@healthyPts) &bull; No-Show (-@noShowPts)
+                </div>
+            </div>
+            <div class="px-4 py-2 rounded-2xl bg-white/20 backdrop-blur-sm text-xs font-bold">
+                @if (wellnessScore >= 10)
+                {
+                    <span>&#127775; Premium Dish / Wellness Badge Unlocked</span>
+                }
+                else
+                {
+                    <span>Earn @(10 - wellnessScore) more pts for Wellness Badge</span>
+                }
+            </div>
+        </div>
+    }
+
+    @if (User.IsInRole("EMPLOYEE") && !isQrTab)
+    {
+        @:const calOrders = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Select(o => new { date = o.MenuDate.ToString("yyyy-MM-dd"), status = o.OrderStatus, meal = o.MealType })));
+        @:let calYear = new Date().getFullYear();
+        @:let calMonth = new Date().getMonth();
+        @:function changeCalMonth(delta) {
+        @:    calMonth += delta;
+        @:    if (calMonth === -1) { calMonth = 11; calYear--; }
+        @:    if (calMonth === 12) { calMonth = 0; calYear++; }
+        @:    renderMealCalendar();
+        @:}
+        @:function renderMealCalendar() {
+        @:    const grid = document.getElementById('meal-cal-grid');
+        @:    const label = document.getElementById('cal-month-label');
+        @:    if (!grid || !label) return;
+        @:    const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+        @:    label.textContent = monthNames[calMonth] + ' ' + calYear;
+        @:    const firstDay = new Date(calYear, calMonth, 1).getDay();
+        @:    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+        @:    let html = '';
+        @:    for (let i = 0; i < firstDay; i++) html += '<div></div>';
+        @:    for (let d = 1; d <= daysInMonth; d++) {
+        @:        const ds = calYear + '-' + String(calMonth + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+        @:        const dayOrders = calOrders.filter(o => o.date === ds);
+        @:        let bg = 'bg-slate-50 text-slate-600 border-slate-100';
+        @:        let title = '';
+        @:        if (dayOrders.some(o => o.status === 'PICKED_UP')) { bg = 'bg-emerald-100 text-emerald-800 border-emerald-300 font-bold'; title = 'Picked Up'; }
+        @:        else if (dayOrders.some(o => o.status === 'SKIPPED')) { bg = 'bg-amber-100 text-amber-800 border-amber-300 font-bold'; title = 'Skipped'; }
+        @:        else if (dayOrders.some(o => o.status === 'CONFIRMED')) { bg = 'bg-indigo-100 text-indigo-800 border-indigo-300 font-bold'; title = 'Confirmed'; }
+        @:        else if (dayOrders.some(o => o.status === 'CANCELLED')) { bg = 'bg-rose-100 text-rose-800 border-rose-300 font-bold'; title = 'Cancelled'; }
+        @:        html += `<div title="${ds}${title ? ' — ' + title : ''}" class="py-2 rounded-xl border ${bg}">${d}</div>`;
+        @:    }
+        @:    grid.innerHTML = html;
+        @:}
+        @:renderMealCalendar();
+    }
+    }
+
+    function filterOrderCards() {
+        document.querySelectorAll('.order-ticket-card').forEach(card => {
+            const st = card.dataset.status;
+            const show = currentOrdersSubTab === 'active'
+                ? st === 'CONFIRMED'
+                : (currentHistoryFilter === 'All' || st === currentHistoryFilter);
+            card.style.display = show ? '' : 'none';
+        });
+    }
+
+    filterOrderCards();
+
+    @if (User.IsInRole("EMPLOYEE") && !isQrTab && !isOrderHistoryTab && !isWalletTab)
+    {
+        var todayDate = DateOnly.FromDateTime(DateTime.Today);
+        var skipPts = Model.Count(o => o.OrderStatus == "SKIPPED");
+        var fbPts = Model.Count(o => o.FeedbackRating != null);
+        var healthyPts = Model.Count(o => o.OrderStatus == "PICKED_UP");
+        var noShowPts = Model.Count(o => o.OrderStatus == "CONFIRMED" && o.MenuDate < todayDate);
+        var wellnessScore = Math.Max(0, skipPts + fbPts + healthyPts - noShowPts);
+        <div class="bg-gradient-to-r from-emerald-600 to-teal-600 rounded-3xl p-5 text-white shadow-md flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <div class="text-xs uppercase tracking-wider text-emerald-100 font-bold"><i class="fa-solid fa-leaf mr-1"></i>Employee Wellness &amp; Eco Score</div>
+                <div class="text-3xl font-extrabold mt-1">@wellnessScore <span class="text-base font-bold text-emerald-100">Points</span></div>
+                <div class="text-xs text-emerald-50 mt-1">
+                    Skip (+@skipPts) &bull; Feedback (+@fbPts) &bull; Healthy Meal (+@healthyPts) &bull; No-Show (-@noShowPts)
+                </div>
+            </div>
+            <div class="px-4 py-2 rounded-2xl bg-white/20 backdrop-blur-sm text-xs font-bold">
+                @if (wellnessScore >= 10)
+                {
+                    <span>&#127775; Premium Dish / Wellness Badge Unlocked</span>
+                }
+                else
+                {
+                    <span>Earn @(10 - wellnessScore) more pts for Wellness Badge</span>
+                }
+            </div>
+        </div>
+    }
+
+    @if (User.IsInRole("EMPLOYEE") && !isQrTab)
+    {
+        @:const calOrders = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Select(o => new { date = o.MenuDate.ToString("yyyy-MM-dd"), status = o.OrderStatus, meal = o.MealType })));
+        @:let calYear = new Date().getFullYear();
+        @:let calMonth = new Date().getMonth();
+        @:function changeCalMonth(delta) {
+        @:    calMonth += delta;
+        @:    if (calMonth === -1) { calMonth = 11; calYear--; }
+        @:    if (calMonth === 12) { calMonth = 0; calYear++; }
+        @:    renderMealCalendar();
+        @:}
+        @:function renderMealCalendar() {
+        @:    const grid = document.getElementById('meal-cal-grid');
+        @:    const label = document.getElementById('cal-month-label');
+        @:    if (!grid || !label) return;
+        @:    const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+        @:    label.textContent = monthNames[calMonth] + ' ' + calYear;
+        @:    const firstDay = new Date(calYear, calMonth, 1).getDay();
+        @:    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+        @:    let html = '';
+        @:    for (let i = 0; i < firstDay; i++) html += '<div></div>';
+        @:    for (let d = 1; d <= daysInMonth; d++) {
+        @:        const ds = calYear + '-' + String(calMonth + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+        @:        const dayOrders = calOrders.filter(o => o.date === ds);
+        @:        let bg = 'bg-slate-50 text-slate-600 border-slate-100';
+        @:        let title = '';
+        @:        if (dayOrders.some(o => o.status === 'PICKED_UP')) { bg = 'bg-emerald-100 text-emerald-800 border-emerald-300 font-bold'; title = 'Picked Up'; }
+        @:        else if (dayOrders.some(o => o.status === 'SKIPPED')) { bg = 'bg-amber-100 text-amber-800 border-amber-300 font-bold'; title = 'Skipped'; }
+        @:        else if (dayOrders.some(o => o.status === 'CONFIRMED')) { bg = 'bg-indigo-100 text-indigo-800 border-indigo-300 font-bold'; title = 'Confirmed'; }
+        @:        else if (dayOrders.some(o => o.status === 'CANCELLED')) { bg = 'bg-rose-100 text-rose-800 border-rose-300 font-bold'; title = 'Cancelled'; }
+        @:        html += `<div title="${ds}${title ? ' — ' + title : ''}" class="py-2 rounded-xl border ${bg}">${d}</div>`;
+        @:    }
+        @:    grid.innerHTML = html;
+        @:}
+        @:renderMealCalendar();
+    }
+
+    function showQR(orderId, token) {
+        document.getElementById('modal-qr-code').textContent = orderId;
+        const container = document.getElementById('qrcode-canvas');
+        container.innerHTML = '';
+        if (typeof QRCode !== 'undefined') {
+            new QRCode(container, { text: token || orderId, width: 180, height: 180, colorDark: '#0f172a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H });
+        } else {
+            container.innerHTML = `<p class="text-xs font-mono bg-slate-100 px-3 py-2 rounded-lg">${token || orderId}</p>`;
         }
-    </script>
+        document.getElementById('qr-modal').classList.remove('hidden');
+    }
+
+    function toggleWalletTab() {
+        const sec = document.getElementById('wallet-history-section');
+        if (sec) sec.classList.toggle('hidden');
+    }
+
+    function recordLocalTopup() {
+        const amt = Number(document.getElementById('topup-amount').value || 5000);
+        const method = document.getElementById('topup-method').value || 'KPAY';
+        const storageKey = 'demo_topups_@(User.Identity?.Name ?? "user")';
+        const list = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        list.unshift({
+            date: new Date().toISOString().slice(0, 10),
+            ref: 'TOP-' + Math.random().toString(36).substring(2, 6).toUpperCase(),
+            method: method,
+            amount: amt
+        });
+        localStorage.setItem(storageKey, JSON.stringify(list.slice(0, 20)));
+    }
+
+    (function renderLocalTopups() {
+        const tbody = document.getElementById('wallet-tx-tbody');
+        if (!tbody) return;
+        const storageKey = 'demo_topups_@(User.Identity?.Name ?? "user")';
+        const list = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        list.forEach(t => {
+            const tr = document.createElement('tr');
+            tr.className = 'border-b border-slate-100';
+            tr.innerHTML = `<td class="py-2.5 pr-3 text-slate-600">${t.date}</td>
+                <td class="py-2.5 pr-3 font-bold text-emerald-600">Top-Up</td>
+                <td class="py-2.5 pr-3 font-mono font-semibold text-slate-800">${t.ref}</td>
+                <td class="py-2.5 pr-3 text-slate-600">${t.method}</td>
+                <td class="py-2.5 pr-3 font-bold text-emerald-600">+${Number(t.amount).toLocaleString()}</td>
+                <td class="py-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Success</span></td>`;
+            tbody.prepend(tr);
+        });
+    })();
+
+    function showMmqrModal(refCode, amount) {
+        const container = document.getElementById('mmqr-canvas');
+        container.innerHTML = '';
+        document.getElementById('mmqr-amount-label').textContent = Number(amount).toLocaleString() + ' MMK';
+        if (typeof QRCode !== 'undefined') {
+            new QRCode(container, { text: 'MMQR:' + refCode + ':' + amount, width: 180, height: 180, colorDark: '#0f172a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H });
+        }
+        document.getElementById('mmqr-modal').classList.remove('hidden');
+    }
+
+    function openReceiptModal(orderId, orderCode, dateStr, mealType, dishName, qty, totalPrice, paymentMethod) {
+        const unitPrice = qty > 0 ? Math.round(totalPrice / qty) : totalPrice;
+        document.getElementById('rcp-no').textContent = 'RCP-' + String(orderId).padStart(4, '0');
+        document.getElementById('rcp-date').textContent = dateStr;
+        document.getElementById('rcp-order').textContent = orderCode;
+        document.getElementById('rcp-customer').textContent = '@(User.Identity?.Name ?? "Customer")';
+        document.getElementById('rcp-meal').textContent = mealType;
+        document.getElementById('rcp-dish').textContent = dishName;
+        document.getElementById('rcp-qty').textContent = qty;
+        document.getElementById('rcp-unit').textContent = Number(unitPrice).toLocaleString() + ' MMK';
+        document.getElementById('rcp-total').textContent = Number(totalPrice).toLocaleString() + ' MMK';
+        document.getElementById('rcp-payment').textContent = paymentMethod || 'Cash';
+        document.getElementById('receipt-modal').classList.remove('hidden');
+    }
+
+    function openFeedbackModal(orderId, label) {
+        document.getElementById('fb-order-id').value = orderId;
+        document.getElementById('fb-dish-label').textContent = label;
+        setStarRating(5);
+        document.getElementById('fb-comment').value = '';
+        document.getElementById('feedback-modal').classList.remove('hidden');
+    }
+
+    function setStarRating(val) {
+        document.getElementById('fb-rating-value').value = val;
+        document.querySelectorAll('.fb-star').forEach(btn => {
+            const s = parseInt(btn.dataset.star);
+            btn.classList.toggle('text-amber-400', s <= val);
+            btn.classList.toggle('text-slate-200', s > val);
+        });
+    }
+
+    const initialTab = new URLSearchParams(window.location.search).get('tab') === 'history' ? 'history' : 'active';
+    switchOrdersSubTab(initialTab);
+</script>
 }

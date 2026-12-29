@@ -61,7 +61,7 @@ public class KitchenPanelController : Controller
     {
         var res = await _api.PostAsync<ApiResponse<QrCheckinResponse>>("api/admin/kitchen/qr/verify", model);
         if (res is null || !res.Success)
-            ViewBag.Error = res?.Message ?? "Verification failed.";
+            ViewBag.Error = string.IsNullOrWhiteSpace(res?.Message) ? "Verification failed. Please sign in again or check the code." : res.Message;
         else
             ViewBag.Success = res.Message;
 
@@ -78,5 +78,12 @@ public class KitchenPanelController : Controller
             ViewBag.Success = res.Message;
 
         return View("Checkin", res?.Data);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> PaymentHistory()
+    {
+        var res = await _api.GetAsync<ApiResponse<List<QrCheckinResponse>>>("api/admin/kitchen/payments");
+        return View(res?.Data ?? new List<QrCheckinResponse>());
     }
 }

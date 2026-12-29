@@ -72,4 +72,11 @@ public class KitchenController : ControllerBase
         var result = await _qrCheckinService.ConfirmPaymentAndPickupAsync(staffId, request);
         return result.Success ? Ok(result) : BadRequest(result);
     }
+
+    [HttpGet("payments")]
+    public async Task<IActionResult> GetPaymentHistory()
+    {
+        var result = await _qrCheckinService.GetPaymentHistoryAsync();
+        return Ok(result);
+    }
 }

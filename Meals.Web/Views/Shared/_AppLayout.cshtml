@@ -29,6 +29,9 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { corePlugins: { preflight: false } };</script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body class="meals-app @(signedIn ? "" : "is-guest")">
 <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -55,14 +58,21 @@
             {
                 <a class="sidebar-link @Active("KitchenPanel", "Summary")" asp-controller="KitchenPanel" asp-action="Summary"><i class="fa-solid fa-kitchen-set" aria-hidden="true"></i>Cooking summary</a>
                 <a class="sidebar-link @Active("KitchenPanel", "Checkin")" asp-controller="KitchenPanel" asp-action="Checkin"><i class="fa-solid fa-qrcode" aria-hidden="true"></i>Pickup &amp; payment</a>
+                <a class="sidebar-link @Active("KitchenPanel", "PaymentHistory")" asp-controller="KitchenPanel" asp-action="PaymentHistory"><i class="fa-solid fa-receipt" aria-hidden="true"></i>Payment history</a>
             }
             @if (User.IsInRole("EMPLOYEE") || User.IsInRole("CUSTOMER"))
             {
-                <a class="sidebar-link @Active("Menu")" asp-controller="Menu" asp-action="Index"><i class="fa-solid fa-utensils" aria-hidden="true"></i>Explore menus</a>
-                <a class="sidebar-link @Active("Order")" asp-controller="Order" asp-action="MyOrders"><i class="fa-solid fa-receipt" aria-hidden="true"></i>My orders &amp; QR</a>
-                <span class="nav-caption">PERSONAL</span>
-                <a class="sidebar-link @Active("Profile", "Preferences")" asp-controller="Profile" asp-action="Preferences"><i class="fa-solid fa-sliders" aria-hidden="true"></i>Dietary preferences</a>
-                <a class="sidebar-link @Active("Profile", "Account")" asp-controller="Profile" asp-action="Account"><i class="fa-regular fa-user" aria-hidden="true"></i>My account</a>
+                <a class="sidebar-link @Active("Menu")" asp-controller="Menu" asp-action="Index"><i class="fa-solid fa-utensils" aria-hidden="true"></i><span data-i18n="nav_explore_menus">Explore menus</span></a>
+                <a class="sidebar-link @(controller == "Order" && Context.Request.Query["tab"] != "active" && Context.Request.Query["tab"] != "wallet" && Context.Request.Query["tab"] != "orderhistory" ? "is-active" : "")" asp-controller="Order" asp-action="MyOrders" asp-route-tab="history"><i class="fa-solid fa-receipt" aria-hidden="true"></i><span data-i18n="nav_my_orders">My orders</span></a>
+                <a class="sidebar-link @(controller == "Order" && Context.Request.Query["tab"] == "orderhistory" ? "is-active" : "")" asp-controller="Order" asp-action="MyOrders" asp-route-tab="orderhistory"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span data-i18n="nav_order_history">Order History</span></a>
+                <a class="sidebar-link @(controller == "Order" && Context.Request.Query["tab"] == "active" ? "is-active" : "")" asp-controller="Order" asp-action="MyOrders" asp-route-tab="active"><i class="fa-solid fa-qrcode" aria-hidden="true"></i><span data-i18n="nav_qr_tickets">QR Tickets</span></a>
+                @if (!User.IsInRole("EMPLOYEE"))
+                {
+                    <a class="sidebar-link @(controller == "Order" && Context.Request.Query["tab"] == "wallet" ? "is-active" : "")" asp-controller="Order" asp-action="MyOrders" asp-route-tab="wallet"><i class="fa-solid fa-wallet" aria-hidden="true"></i><span data-i18n="nav_payment_history">Payment History</span></a>
+                }
+                <span class="nav-caption" data-i18n="nav_personal">PERSONAL</span>
+                <a class="sidebar-link @Active("Profile", "Preferences")" asp-controller="Profile" asp-action="Preferences"><i class="fa-solid fa-sliders" aria-hidden="true"></i><span data-i18n="nav_dietary">Dietary preferences</span></a>
+                <a class="sidebar-link @Active("Profile", "Account")" asp-controller="Profile" asp-action="Account"><i class="fa-regular fa-user" aria-hidden="true"></i><span data-i18n="nav_my_account">My account</span></a>
             }
         </nav>
         <div class="sidebar-footer">
@@ -79,7 +89,13 @@
             else { <a class="guest-brand" asp-controller="Auth" asp-action="Login"><span class="brand-icon"><i class="fa-solid fa-utensils" aria-hidden="true"></i></span><strong>SmartCanteen</strong></a> }
             @if (signedIn) { <div><h1>@title</h1><p>@subtitle</p></div> }
         </div>
-        <div class="topbar-tools"><span class="currency-pill"><i class="fa-solid fa-coins" aria-hidden="true"></i> MMK</span><span class="role-pill">@roleLabel</span></div>
+        <div class="topbar-tools">
+            <div class="inline-flex items-center bg-white border border-slate-200 rounded-full p-0.5 shadow-xs mr-2">
+                <button type="button" onclick="setAppLang('en')" data-lang="en" class="lang-toggle-btn px-2.5 py-1 rounded-full text-[11px] font-bold transition border-0">ENG</button>
+                <button type="button" onclick="setAppLang('my')" data-lang="my" class="lang-toggle-btn px-2.5 py-1 rounded-full text-[11px] font-bold transition border-0">မြန်မာ</button>
+            </div>
+            <span class="role-pill">@roleLabel</span>
+        </div>
     </header>
     <main class="app-content" id="main-content" tabindex="-1">
         <div class="content-container">
@@ -93,6 +109,7 @@
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 <script src="~/js/app-shell.js" asp-append-version="true"></script>
+<script src="~/js/lang.js" asp-append-version="true"></script>
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

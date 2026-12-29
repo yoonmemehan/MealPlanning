@@ -1,58 +1,182 @@
 @model MealPlanning.Models.DTOs.Auth.RegisterRequestDto
 @{
     ViewData["Title"] = "External Customer Register";
+    Layout = null;
 }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Create Account - Smart Canteen</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <style>
+        body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+        .fade-in { animation: fadeIn 0.22s ease-out; }
+        @@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+        .pw-bar { transition: width 0.25s ease, background-color 0.25s ease; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-emerald-950 via-teal-900 to-slate-900 relative overflow-hidden">
+    <!-- Top-Right Language Toggle -->
+    <div class="fixed top-4 right-4 z-50 inline-flex items-center bg-white/95 backdrop-blur border border-slate-200 rounded-full p-1 shadow-lg">
+        <button type="button" onclick="setAppLang('en')" data-lang="en" class="lang-toggle-btn px-3 py-1 rounded-full text-xs font-bold transition">ENG</button>
+        <button type="button" onclick="setAppLang('my')" data-lang="my" class="lang-toggle-btn px-3 py-1 rounded-full text-xs font-bold transition">မြန်မာ</button>
+    </div>
+    <div class="pointer-events-none absolute -top-24 -left-24 w-80 h-80 rounded-full bg-emerald-500/20 blur-3xl"></div>
+    <div class="pointer-events-none absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-cyan-500/20 blur-3xl"></div>
 
-<div class="row justify-content-center mt-4">
-    <div class="col-md-5">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
-                <h4 class="text-center fw-bold mb-1">Create External Account</h4>
-                <p class="text-center text-muted small mb-4">အပြင်လူ ဝယ်ယူမှာယူရန် Account ဖွင့်ပါ</p>
+    <div class="w-full max-w-4xl grid grid-cols-1 md:grid-cols-12 rounded-3xl overflow-hidden shadow-2xl border border-white/10 fade-in relative z-10 bg-white">
+        <!-- Left Branded Hero Panel -->
+        <div class="md:col-span-5 bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 p-8 text-white flex flex-col justify-between relative overflow-hidden">
+            <div class="pointer-events-none absolute -right-12 -bottom-12 w-48 h-48 rounded-full bg-white/10 blur-2xl"></div>
+            <div>
+                <a asp-action="Login" class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-50/90 hover:text-white bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-full transition mb-8">
+                    <i class="fa-solid fa-arrow-left"></i> Back to Sign In
+                </a>
+                <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center mb-4 shadow-lg">
+                    <i class="fa-solid fa-leaf text-2xl"></i>
+                </div>
+                <h1 class="text-2xl font-extrabold tracking-tight leading-snug">Smart Canteen</h1>
+                <p class="text-xs text-emerald-100 mt-1.5">Fresh daily meals, smart dietary alerts &amp; instant QR pickup.</p>
+            </div>
 
-                @if (ViewBag.Error != null)
-                {
-                    <div class="alert alert-danger py-2">@ViewBag.Error</div>
-                }
-
-                <form asp-action="Register" method="post" novalidate>
-                    <div class="mb-3">
-                        <label class="form-label">Full Name</label>
-                        <input asp-for="FullName" class="form-control" placeholder="ဥပမာ - မဖြူဖြူ" />
-                        <span asp-validation-for="FullName" class="text-danger small"></span>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">Email</label>
-                        <input asp-for="Email" type="email" class="form-control" placeholder="name@gmail.com" />
-                        <span asp-validation-for="Email" class="text-danger small"></span>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">Phone Number</label>
-                        <input asp-for="Phone" class="form-control" placeholder="09791234567" />
-                        <span asp-validation-for="Phone" class="text-danger small"></span>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">Password</label>
-                        <input asp-for="Password" type="password" class="form-control" placeholder="အနည်းဆုံး ၈ လုံး (စာလုံး + ဂဏန်း)" />
-                        <span asp-validation-for="Password" class="text-danger small"></span>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">Confirm Password</label>
-                        <input asp-for="ConfirmPassword" type="password" class="form-control" placeholder="Password ထပ်ရိုက်ပါ" />
-                        <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
-                    </div>
-
-                    <button type="submit" class="btn btn-success w-100 py-2">Register</button>
-                </form>
-
-                <div class="text-center mt-3">
-                    <a asp-action="Login" class="small">← Login သို့ ပြန်သွားရန်</a>
+            <div class="space-y-3 mt-10">
+                <div class="flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-2xl p-3">
+                    <div class="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center text-sm"><i class="fa-solid fa-bowl-food"></i></div>
+                    <div><p class="text-xs font-bold">Daily &amp; Upcoming Menu</p><p class="text-[10px] text-emerald-100">Breakfast &amp; Lunch pre-ordering</p></div>
+                </div>
+                <div class="flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-2xl p-3">
+                    <div class="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center text-sm"><i class="fa-solid fa-heart-pulse"></i></div>
+                    <div><p class="text-xs font-bold">Smart Recommendations</p><p class="text-[10px] text-emerald-100">Allergy &amp; wellness protection</p></div>
+                </div>
+                <div class="flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-2xl p-3">
+                    <div class="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center text-sm"><i class="fa-solid fa-qrcode"></i></div>
+                    <div><p class="text-xs font-bold">One-Time QR Tickets</p><p class="text-[10px] text-emerald-100">Fast &amp; secure meal check-in</p></div>
                 </div>
             </div>
         </div>
+
+        <!-- Right Form Panel -->
+        <div class="md:col-span-7 p-8 bg-gradient-to-br from-slate-100 via-emerald-50/70 to-teal-100/60 border-l border-white/60 flex flex-col justify-center">
+            <div class="mb-4">
+                <h2 class="text-xl font-extrabold text-slate-900">Create Customer Account</h2>
+                <p class="text-xs text-slate-600 mt-0.5">Register to pre-order meals and get QR tickets</p>
+            </div>
+
+            @if (ViewBag.Error != null)
+            {
+                <div class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <span>@ViewBag.Error</span>
+                </div>
+            }
+
+            <form id="user-signup-form" asp-action="Register" method="post" class="space-y-3" autocomplete="off" novalidate>
+                <div>
+                    <label asp-for="FullName" class="block text-[11px] font-bold text-slate-700 mb-1">Full Name</label>
+                    <input asp-for="FullName" id="su-name" autocomplete="off" placeholder="e.g. Aung Min" class="w-full px-3.5 py-2 rounded-xl bg-white/90 border border-slate-200/90 text-sm shadow-xs focus:outline-none focus:bg-white focus:border-emerald-500" />
+                    <span asp-validation-for="FullName" class="text-xs text-rose-600 mt-1 block"></span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label asp-for="Email" class="block text-[11px] font-bold text-slate-700 mb-1">Gmail Address</label>
+                        <input asp-for="Email" type="email" id="su-email" autocomplete="off" placeholder="name@gmail.com" class="w-full px-3.5 py-2 rounded-xl bg-white/90 border border-slate-200/90 text-sm shadow-xs focus:outline-none focus:bg-white focus:border-emerald-500" />
+                        <span asp-validation-for="Email" class="text-xs text-rose-600 mt-1 block"></span>
+                    </div>
+                    <div>
+                        <label asp-for="Phone" class="block text-[11px] font-bold text-slate-700 mb-1">Phone Number</label>
+                        <input asp-for="Phone" type="tel" id="su-phone" autocomplete="off" placeholder="09xxxxxxxxx" class="w-full px-3.5 py-2 rounded-xl bg-white/90 border border-slate-200/90 text-sm shadow-xs focus:outline-none focus:bg-white focus:border-emerald-500" />
+                        <span asp-validation-for="Phone" class="text-xs text-rose-600 mt-1 block"></span>
+                    </div>
+                </div>
+                <div>
+                    <label asp-for="Password" class="block text-[11px] font-bold text-slate-700 mb-1">Create Password</label>
+                    <div class="relative">
+                        <input asp-for="Password" type="password" id="su-pass" autocomplete="new-password" placeholder="Create strong password" class="w-full px-3.5 py-2 rounded-xl bg-white/90 border border-slate-200/90 text-sm shadow-xs focus:outline-none focus:bg-white focus:border-emerald-500 pr-10" />
+                        <button type="button" onclick="togglePassword('su-pass', this)" class="absolute right-3 top-2 text-slate-400 hover:text-emerald-600">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                    <div class="mt-2">
+                        <div class="h-1.5 w-full bg-slate-200/80 rounded-full overflow-hidden">
+                            <div id="su-pw-bar" class="pw-bar h-full w-0 bg-slate-200"></div>
+                        </div>
+                        <div class="flex justify-between items-center mt-1">
+                            <span id="su-pw-text" class="text-[11px] font-medium text-slate-500">Password strength</span>
+                        </div>
+                        <ul class="grid grid-cols-2 gap-x-2 gap-y-0.5 mt-1 text-[11px] text-slate-500">
+                            <li id="chk-len"><i class="fa-solid fa-circle-dot mr-1"></i>8+ chars</li>
+                            <li id="chk-up"><i class="fa-solid fa-circle-dot mr-1"></i>Uppercase</li>
+                            <li id="chk-num"><i class="fa-solid fa-circle-dot mr-1"></i>Number</li>
+                            <li id="chk-sym"><i class="fa-solid fa-circle-dot mr-1"></i>Symbol (!@@#$)</li>
+                        </ul>
+                    </div>
+                    <span asp-validation-for="Password" class="text-xs text-rose-600 mt-1 block"></span>
+                </div>
+                <div>
+                    <label asp-for="ConfirmPassword" class="block text-[11px] font-bold text-slate-700 mb-1">Confirm Password</label>
+                    <div class="relative">
+                        <input asp-for="ConfirmPassword" type="password" id="su-pass-confirm" autocomplete="new-password" placeholder="Re-enter your password" class="w-full px-3.5 py-2 rounded-xl bg-white/90 border border-slate-200/90 text-sm shadow-xs focus:outline-none focus:bg-white focus:border-emerald-500 pr-10" />
+                        <button type="button" onclick="togglePassword('su-pass-confirm', this)" class="absolute right-3 top-2 text-slate-400 hover:text-emerald-600">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                    <span asp-validation-for="ConfirmPassword" class="text-xs text-rose-600 mt-1 block"></span>
+                    <p id="err-su-pass-confirm" class="hidden text-xs text-rose-600 mt-1"></p>
+                </div>
+                <label class="flex items-start gap-2.5 text-xs text-slate-600 bg-white/70 border border-slate-200/80 rounded-xl p-2.5 cursor-pointer">
+                    <input type="checkbox" id="su-policy" class="mt-0.5 accent-emerald-600" />
+                    <span>I understand that Smart Canteen provides dietary guidance only and is not a substitute for professional medical advice. I agree to verify ingredients before consuming.</span>
+                </label>
+                <button type="submit" id="su-submit-btn" disabled class="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm shadow-lg shadow-emerald-200/70 transition disabled:opacity-50 disabled:cursor-not-allowed">
+                    Create Customer Account
+                </button>
+                <p class="text-xs text-slate-600 text-center pt-1">
+                    Already have an account?
+                    <a asp-action="Login" class="text-emerald-700 hover:text-emerald-800 font-bold hover:underline ml-1">Sign In</a>
+                </p>
+            </form>
+        </div>
     </div>
-</div>
+
+    <script>
+        function togglePassword(id, btn) {
+            const inp = $('#' + id);
+            const isPw = inp.attr('type') === 'password';
+            inp.attr('type', isPw ? 'text' : 'password');
+            $(btn).find('i').toggleClass('fa-eye fa-eye-slash');
+        }
+        function checkPasswordStrength(pw) {
+            const checks = { len: pw.length >= 8, up: /[A-Z]/.test(pw), num: /[0-9]/.test(pw), sym: /[^A-Za-z0-9]/.test(pw) };
+            return { checks, score: Object.values(checks).filter(Boolean).length };
+        }
+        $('#su-pass').on('input', function() {
+            const { checks, score } = checkPasswordStrength($(this).val());
+            const pct = ['0%', '25%', '50%', '75%', '100%'][score];
+            const col = ['bg-slate-200', 'bg-rose-500', 'bg-amber-500', 'bg-sky-500', 'bg-emerald-500'][score];
+            const lbl = ['Too weak', 'Weak', 'Fair', 'Good', 'Strong'][score];
+            $('#su-pw-bar').css('width', pct).removeClass('bg-slate-200 bg-rose-500 bg-amber-500 bg-sky-500 bg-emerald-500').addClass(col);
+            $('#su-pw-text').text(lbl);
+            const mark = (id, ok) => $(id).toggleClass('text-emerald-600 font-semibold', ok).toggleClass('text-slate-400', !ok);
+            mark('#chk-len', checks.len); mark('#chk-up', checks.up); mark('#chk-num', checks.num); mark('#chk-sym', checks.sym);
+        });
+        $('#su-policy').on('change', function() {
+            $('#su-submit-btn').prop('disabled', !$(this).is(':checked'));
+        });
+        $('#user-signup-form').on('submit', function(e) {
+            const pass = $('#su-pass').val();
+            const confirm = $('#su-pass-confirm').val();
+            if (pass !== confirm) {
+                e.preventDefault();
+                $('#err-su-pass-confirm').text('Passwords do not match.').removeClass('hidden');
+            } else {
+                $('#err-su-pass-confirm').addClass('hidden');
+            }
+        });
+    </script>
+    <script src="~/js/lang.js"></script>
+</body>
+</html>

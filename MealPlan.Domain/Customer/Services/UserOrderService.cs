@@ -50,6 +50,21 @@ public class UserOrderService
                 return (false, "ဤနေ့အတွက် မှာယူပြီးသား (သို့) Skip လုပ်ပြီးသား ဖြစ်ပါသည်။ ပြင်ဆင်လိုပါက Edit လုပ်ပါ။", null);
         }
 
+        // External Customer Daily Order Cap (တစ်ရက် အများဆုံး ၂ ပွဲ)
+        if (userRole == "CUSTOMER")
+        {
+            var reqQty = Math.Max(1, dto.Quantity);
+            var dailyOrderedQty = await _db.TblOrders
+                .Where(o => o.UserId == userId
+                         && o.Menu.MenuDate == menu.MenuDate
+                         && o.OrderStatus != "CANCELLED"
+                         && o.OrderStatus != "SKIPPED")
+                .SumAsync(o => o.Quantity);
+
+            if (dailyOrderedQty + reqQty > 2)
+                return (false, "Customer တစ်ဦးလျှင် တစ်ရက် အများဆုံး ၂ ပွဲသာ မှာယူနိုင်ပါသည်။", null);
+        }
+
         TblOrder order;
 
         if (selection == "SKIP")
@@ -98,6 +113,32 @@ public class UserOrderService
 
             decimal unitPrice = isEmployee ? 0 : food.ExternalPrice;
             decimal totalPrice = unitPrice * qty;
+            if (!isEmployee && dto.UsePoints && totalPrice >= 1000)
+            {
+                var availPts = await GetAvailablePointsAsync(userId);
+                if (availPts >= 10)
+                    totalPrice -= 1000;
+            }
+            var reqPayment = dto.PaymentMethod?.Trim().ToUpperInvariant();
+            string paymentStatus = isEmployee ? "COMPANY_COVERED" : "UNPAID";
+            string paymentMethod = "NONE";
+
+            if (!isEmployee && reqPayment == "WALLET")
+            {
+                var customer = await _db.TblUsers.FirstOrDefaultAsync(u => u.UserId == userId);
+                if (customer == null || customer.WalletBalance < totalPrice)
+                {
+                    return (false, $"Insufficient wallet balance ({customer?.WalletBalance ?? 0:N0} MMK). Please top up your wallet.", null);
+                }
+                customer.WalletBalance -= totalPrice;
+                paymentStatus = "PAID";
+                paymentMethod = "WALLET";
+            }
+            else if (!isEmployee && reqPayment == "MMQR")
+            {
+                paymentStatus = "PAID";
+                paymentMethod = "MMQR";
+            }
 
             order = new TblOrder
             {
@@ -111,8 +152,8 @@ public class UserOrderService
                 UnitPrice = unitPrice,
                 TotalPrice = totalPrice,
                 OrderStatus = "CONFIRMED",
-                PaymentStatus = isEmployee ? "COMPANY_COVERED" : "UNPAID", // External = Pay on Pickup
-                PaymentMethod = "NONE",
+                PaymentStatus = paymentStatus,
+                PaymentMethod = paymentMethod,
                 OverrideWarning = dto.OverrideWarning,
                 CreatedAt = MealPlan.Domain.BusinessClock.Now,
                 UpdatedAt = MealPlan.Domain.BusinessClock.Now
@@ -221,6 +262,16 @@ public class UserOrderService
         if (menu == null || MealPlan.Domain.BusinessClock.Now > menu.CutoffTime)
             return (false, "Cutoff Time ကျော်လွန်သွားပြီဖြစ်၍ Cancel လုပ်၍မရတော့ပါ။");
 
+        if (order.PaymentStatus == "PAID" && order.PaymentMethod == "WALLET" && order.TotalPrice > 0)
+        {
+            var customer = await _db.TblUsers.FirstOrDefaultAsync(u => u.UserId == userId);
+            if (customer != null)
+            {
+                customer.WalletBalance += order.TotalPrice;
+                order.PaymentStatus = "REFUNDED";
+            }
+        }
+
         order.OrderStatus = "CANCELLED";
         order.UpdatedAt = MealPlan.Domain.BusinessClock.Now;
         await _db.SaveChangesAsync();
@@ -325,6 +376,39 @@ public class UserOrderService
             FeedbackComment = feedback?.Comment,
             CreatedAt = order.CreatedAt
         };
+    }
+
+    public async Task<int> GetAvailablePointsAsync(int userId)
+    {
+        var orders = await _db.TblOrders
+            .AsNoTracking()
+            .Where(o => o.UserId == userId && o.OrderStatus != "CANCELLED")
+            .Select(o => new { o.PaymentStatus, o.UnitPrice, o.Quantity, o.TotalPrice })
+            .ToListAsync();
+
+        var earned = (int)(orders.Where(o => o.PaymentStatus == "PAID" && o.TotalPrice > 0).Sum(o => o.TotalPrice) / 1000m);
+        var redeemed = orders.Count(o => o.UnitPrice * o.Quantity > o.TotalPrice) * 10;
+        return Math.Max(0, earned - redeemed);
+    }
+
+    public async Task<decimal> GetWalletBalanceAsync(int userId)
+    {
+        var user = await _db.TblUsers.AsNoTracking().FirstOrDefaultAsync(u => u.UserId == userId);
+        return user?.WalletBalance ?? 0m;
+    }
+
+    public async Task<(bool Success, string Message, decimal NewBalance)> TopUpWalletAsync(int userId, decimal amount, string method)
+    {
+        if (amount <= 0)
+            return (false, "Top-up amount must be greater than 0.", 0m);
+
+        var user = await _db.TblUsers.FirstOrDefaultAsync(u => u.UserId == userId);
+        if (user == null)
+            return (false, "User not found.", 0m);
+
+        user.WalletBalance += amount;
+        await _db.SaveChangesAsync();
+        return (true, $"Topped up {amount:N0} MMK via {method}. New balance: {user.WalletBalance:N0} MMK", user.WalletBalance);
     }
 
     private static string GenerateOrderCode()

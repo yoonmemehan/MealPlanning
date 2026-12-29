@@ -28,6 +28,9 @@ public class OrderController : Controller
             return View(new List<OrderResponseDto>());
         }
 
+        var (balOk, balData, _) = await _api.GetAsync<WalletBalanceDto>("api/user/userorders/wallet-balance");
+        ViewBag.WalletBalance = balOk && balData != null ? balData.Balance : 0m;
+
         return View(orders ?? new List<OrderResponseDto>());
     }
 
@@ -59,6 +62,24 @@ public class OrderController : Controller
         TempData[success ? "Success" : "Error"] = message;
         return RedirectToAction("MyOrders");
     }
+
+    [HttpPost]
+    public async Task<IActionResult> TopUpWallet(decimal amount, string method)
+    {
+        if (string.IsNullOrEmpty(HttpContext.Session.GetString("JwtToken")))
+            return RedirectToAction("Login", "Auth");
+
+        var (success, res, message) = await _api.PostAsync<object, WalletTopUpResponseDto>("api/user/userorders/wallet-topup", new { amount, method });
+        if (success && res != null)
+            TempData["Success"] = res.Message ?? $"Topped up {amount:N0} MMK via {method}.";
+        else
+            TempData["Error"] = string.IsNullOrWhiteSpace(message) ? "Top-up failed." : message;
+
+        return RedirectToAction("MyOrders", new { tab = "wallet" });
+    }
+
+    public class WalletBalanceDto { public decimal Balance { get; set; } }
+    public class WalletTopUpResponseDto { public string? Message { get; set; } public decimal Balance { get; set; } }
 
     // POST /Order/SubmitFeedback — Picked Up ပြီးမှ Star Rating (1-5) & Comment ပေး
     [HttpPost]

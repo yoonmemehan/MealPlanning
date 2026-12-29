@@ -28,8 +28,13 @@ public class MenuController : Controller
             return View(new List<DailyMenuRecommendationResponseDto>());
         }
 
+        var (ptsOk, ptsData, _) = await _api.GetAsync<PointsDto>("api/user/userorders/points");
+        ViewBag.AvailablePoints = ptsOk && ptsData != null ? ptsData.Points : 0;
+
         return View(menus ?? new List<DailyMenuRecommendationResponseDto>());
     }
+
+    public class PointsDto { public int Points { get; set; } }
 
     // POST /Menu/PlaceOrder — Order (Main / Substitute) သို့မဟုတ် Skip Meal
     [HttpPost]

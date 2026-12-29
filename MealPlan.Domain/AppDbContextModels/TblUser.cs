@@ -23,6 +23,8 @@ public partial class TblUser
 
     public bool IsActive { get; set; }
 
+    public decimal WalletBalance { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public virtual ICollection<TblDailyMenu> TblDailyMenus { get; set; } = new List<TblDailyMenu>();

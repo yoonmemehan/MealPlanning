@@ -18,59 +18,88 @@ public class UserOrdersController : ControllerBase
         _orderService = orderService;
     }
 
-    private int GetCurrentUserId() =>
-        int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-
-    private string GetCurrentUserRole() =>
-        User.FindFirstValue(ClaimTypes.Role) ?? "CUSTOMER";
-
-    // POST /api/userorders (Order တင် / Skip Meal)
-    [HttpPost]
-    public async Task<IActionResult> CreateOrder([FromBody] CreateOrderRequestDto dto)
-    {
-        var result = await _orderService.CreateOrderAsync(GetCurrentUserId(), GetCurrentUserRole(), dto);
-        if (!result.Success)
-            return BadRequest(new { message = result.Message });
-
-        return Ok(new { message = result.Message, data = result.Order });
-    }
-
-    // PUT /api/userorders/{orderId} (Cutoff မတိုင်မီ ပြင်ဆင်)
-    [HttpPut("{orderId:int}")]
-    public async Task<IActionResult> UpdateOrder(int orderId, [FromBody] UpdateOrderRequestDto dto)
-    {
-        var result = await _orderService.UpdateOrderAsync(GetCurrentUserId(), GetCurrentUserRole(), orderId, dto);
-        if (!result.Success)
-            return BadRequest(new { message = result.Message });
-
-        return Ok(new { message = result.Message, data = result.Order });
-    }
-
-    // DELETE /api/userorders/{orderId} (Cutoff မတိုင်မီ Cancel)
-    [HttpDelete("{orderId:int}")]
-    public async Task<IActionResult> CancelOrder(int orderId)
-    {
-        var result = await _orderService.CancelOrderAsync(GetCurrentUserId(), orderId);
-        if (!result.Success)
-            return BadRequest(new { message = result.Message });
-
-        return Ok(new { message = result.Message });
-    }
-
-    // GET /api/userorders/my-orders (Order History)
     [HttpGet("my-orders")]
     public async Task<IActionResult> GetMyOrders()
     {
-        var orders = await _orderService.GetMyOrdersAsync(GetCurrentUserId());
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId)) return Unauthorized();
+        var orders = await _orderService.GetMyOrdersAsync(userId);
         return Ok(orders);
     }
 
-    // GET /api/userorders/{orderId}/qr (QR Ticket ကြည့်ရန်)
-    [HttpGet("{orderId:int}/qr")]
-    public async Task<IActionResult> GetOrderQr(int orderId)
+    [HttpGet("{id}/qr")]
+    public async Task<IActionResult> GetOrderQr(int id)
     {
-        var order = await _orderService.GetOrderQrAsync(GetCurrentUserId(), orderId);
-        if (order == null) return NotFound(new { message = "Order မတွေ့ပါ။" });
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId)) return Unauthorized();
+        var order = await _orderService.GetOrderQrAsync(userId, id);
+        if (order == null) return NotFound(new { message = "Order not found." });
         return Ok(order);
     }
+
+    [HttpPost]
+    public async Task<IActionResult> PlaceOrder([FromBody] CreateOrderRequestDto dto)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var role = User.FindFirstValue(ClaimTypes.Role) ?? "CUSTOMER";
+        if (!int.TryParse(userIdClaim, out var userId)) return Unauthorized();
+        var (success, message, order) = await _orderService.CreateOrderAsync(userId, role, dto);
+        if (!success) return BadRequest(new { message });
+        return Ok(new { message, data = order });
+    }
+
+    [HttpPut("{id}")]
+    public async Task<IActionResult> UpdateOrder(int id, [FromBody] UpdateOrderRequestDto dto)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var role = User.FindFirstValue(ClaimTypes.Role) ?? "CUSTOMER";
+        if (!int.TryParse(userIdClaim, out var userId)) return Unauthorized();
+        var (success, message, order) = await _orderService.UpdateOrderAsync(userId, role, id, dto);
+        if (!success) return BadRequest(new { message });
+        return Ok(new { message, data = order });
+    }
+
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> CancelOrder(int id)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId)) return Unauthorized();
+        var (success, message) = await _orderService.CancelOrderAsync(userId, id);
+        if (!success) return BadRequest(new { message });
+        return Ok(new { message });
+    }
+
+    [HttpGet("points")]
+    public async Task<IActionResult> GetAvailablePoints()
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId)) return Unauthorized();
+        var points = await _orderService.GetAvailablePointsAsync(userId);
+        return Ok(new { points });
+    }
+
+    [HttpGet("wallet-balance")]
+    public async Task<IActionResult> GetWalletBalance()
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId)) return Unauthorized();
+        var balance = await _orderService.GetWalletBalanceAsync(userId);
+        return Ok(new { balance });
+    }
+
+    [HttpPost("wallet-topup")]
+    public async Task<IActionResult> TopUpWallet([FromBody] TopUpWalletRequestDto dto)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId)) return Unauthorized();
+        var (success, message, newBalance) = await _orderService.TopUpWalletAsync(userId, dto.Amount, dto.Method ?? "KPAY");
+        if (!success) return BadRequest(new { message });
+        return Ok(new { message, balance = newBalance });
+    }
+}
+
+public class TopUpWalletRequestDto
+{
+    public decimal Amount { get; set; }
+    public string? Method { get; set; }
 }

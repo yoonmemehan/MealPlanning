@@ -8,7 +8,7 @@ namespace Meals.Web.Controllers
     {
         public IActionResult Index()
         {
-            return RedirectToAction("Login", "Auth");
+            return View();
         }
 
         public IActionResult Privacy()
