@@ -377,3 +377,5 @@ __pycache__/
 
 # Unused duplicate assets copied from the reference application
 /Meals.Web/wwwroot/admin/
+FodyWeavers.xsd
+

@@ -1,0 +1,6 @@
+@SmartCateenManagement.Api_HostAddress = http://localhost:5285
+
+GET {{SmartCateenManagement.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
